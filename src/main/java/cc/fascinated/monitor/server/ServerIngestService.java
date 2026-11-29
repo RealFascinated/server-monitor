@@ -97,15 +97,14 @@ public class ServerIngestService {
     @Transactional
     public void recordHeartbeat(ServerRow server) {
         Instant now = Instant.now();
-        ServerStatus previousStatus = server.getStatus();
         server.setLastHeartbeat(now);
         if (server.getStatus() != ServerStatus.ONLINE) {
             server.setStatus(ServerStatus.ONLINE);
         }
         this.serverRepository.save(server);
-        if (previousStatus == ServerStatus.OFFLINE) {
-            this.incidentService.resolveOpenOutage(server.getId(), now);
-        }
+        // The ServerRow is loaded outside this transaction, so its status may already be stale by the time we
+        // save it. Resolving unconditionally is safe: with no open incident it is a cheap indexed no-op.
+        this.incidentService.resolveOpenOutage(server.getId(), now);
     }
 
     @Transactional
@@ -113,7 +112,6 @@ public class ServerIngestService {
         long startedNanos = System.nanoTime();
 
         Instant now = Instant.now();
-        ServerStatus previousStatus = server.getStatus();
 
         String rejection = this.sampleChecker.rejectReason(metrics);
         if (rejection != null) {
@@ -134,9 +132,8 @@ public class ServerIngestService {
 
         this.serverRepository.save(server);
 
-        if (previousStatus == ServerStatus.OFFLINE) {
-            this.incidentService.resolveOpenOutage(server.getId(), now);
-        }
+        // Same reasoning as recordHeartbeat: the in-memory status can be stale, so resolve on every ingest.
+        this.incidentService.resolveOpenOutage(server.getId(), now);
 
         this.platformMetricsRecorder.recordIngest((System.nanoTime() - startedNanos) / 1_000_000_000.0, payloadBytes);
     }

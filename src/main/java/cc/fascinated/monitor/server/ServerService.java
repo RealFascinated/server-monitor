@@ -99,14 +99,24 @@ public class ServerService {
         if (staleServers.isEmpty()) {
             return;
         }
-        int updated = this.serverRepository.markStaleServersOffline(cutoff, ServerStatus.OFFLINE, ServerStatus.ONLINE);
-        if (updated > 0) {
-            log.info("Marked {} server(s) offline (no update since {})", updated, cutoff);
-            for (ServerRow server : staleServers) {
-                this.incidentService.openOutage(server.getId(), server.getLastHeartbeat());
+        // Update one server at a time so only the servers this pass actually flipped get an incident. A single
+        // bulk update would also count servers that checked back in between the stale query and the update.
+        List<ServerRow> flippedServers = new ArrayList<>();
+        for (ServerRow server : staleServers) {
+            int updated = this.serverRepository.markServerOfflineIfStale(
+                    server.getId(), cutoff, ServerStatus.OFFLINE, ServerStatus.ONLINE);
+            if (updated == 1) {
+                flippedServers.add(server);
             }
-            this.serverIngestService.writeServerStatusOffline(staleServers.stream().map(ServerRow::getId).toList());
         }
+        if (flippedServers.isEmpty()) {
+            return;
+        }
+        log.info("Marked {} server(s) offline (no update since {})", flippedServers.size(), cutoff);
+        for (ServerRow server : flippedServers) {
+            this.incidentService.openOutage(server.getId(), server.getLastHeartbeat());
+        }
+        this.serverIngestService.writeServerStatusOffline(flippedServers.stream().map(ServerRow::getId).toList());
     }
 
     public List<ServerResponse> listServers(UserRow user) {
