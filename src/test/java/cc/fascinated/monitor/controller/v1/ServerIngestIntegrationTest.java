@@ -161,6 +161,17 @@ class ServerIngestIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void ingestAcceptsPageCacheHitPercent() throws Exception {
+        var server = this.auth.createServer(this.bearerToken, "page-cache-host");
+
+        this.mockMvc.perform(post("/v1/servers/ingest")
+                        .header("Authorization", TestAuthSupport.bearer(server.ingestToken().toString()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(TestFixtures.ingestPayloadWithPageCacheHitPercent()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void ingestAcceptsAgentMetrics() throws Exception {
         var server = this.auth.createServer(this.bearerToken, "agent-metrics-host");
 

@@ -88,6 +88,12 @@ class VmMetricCatalogTest {
     }
 
     @Test
+    void pageCacheHitPercent_mapsToHostSectionField() {
+        assertEquals(MetricFamily.HOST, VmMetricCatalog.familyOf(HostSeries.PAGE_CACHE_HIT_PERCENT.metricName()));
+        assertEquals("pageCacheHitPercent", VmMetricCatalog.fieldName(HostSeries.PAGE_CACHE_HIT_PERCENT));
+    }
+
+    @Test
     void psiSeries_mapToPsiSectionFields() {
         assertEquals(MetricFamily.PSI, VmMetricCatalog.familyOf(PsiSeries.CPU_SOME_AVG10_PCT.metricName()));
         assertEquals("cpuSomeAvg10Pct", VmMetricCatalog.fieldName(PsiSeries.CPU_SOME_AVG10_PCT));

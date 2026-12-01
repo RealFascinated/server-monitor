@@ -43,6 +43,7 @@ public enum HostSeries implements VmMetricFamily {
             AlertInfo.of("Dirty memory", AlertUnit.BYTES, AlertOperator.MORE_THAN, 268435456)),
     MEM_WRITEBACK_BYTES("monitor_host_mem_writeback_bytes",
             AlertInfo.of("Memory writeback", AlertUnit.BYTES, AlertOperator.MORE_THAN, 536870912)),
+    PAGE_CACHE_HIT_PERCENT("monitor_host_page_cache_hit_percent"),
     SWAP_USED("monitor_host_swap_used",
             AlertInfo.of("Swap used", AlertUnit.BYTES, AlertOperator.MORE_THAN, 1073741824)),
     SWAP_TOTAL("monitor_host_swap_total"),
@@ -122,6 +123,7 @@ public enum HostSeries implements VmMetricFamily {
         MEM_CACHED.writeNullable(ctx, metrics.memoryCached());
         MEM_DIRTY_BYTES.writeNullable(ctx, metrics.memoryDirtyBytes());
         MEM_WRITEBACK_BYTES.writeNullable(ctx, metrics.memoryWritebackBytes());
+        PAGE_CACHE_HIT_PERCENT.writeNullable(ctx, metrics.pageCacheHitPercent());
         SWAP_USED.writeNullable(ctx, metrics.swapUsed());
         SWAP_TOTAL.writeNullable(ctx, metrics.swapTotal());
         PROCESS_COUNT.writeNullable(ctx, metrics.processCount());

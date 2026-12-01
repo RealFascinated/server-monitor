@@ -20,6 +20,7 @@ public record ServerMetrics(
         Long memoryCached,
         Long memoryDirtyBytes,
         Long memoryWritebackBytes,
+        @Nullable Double pageCacheHitPercent,
         Long swapUsed,
         Long swapTotal,
         Long processCount,

@@ -72,6 +72,12 @@ public final class TestFixtures {
                                 + "\"disksFailed\": 0, \"degraded\": false, \"syncAction\": \"idle\"}]");
     }
 
+    public static String ingestPayloadWithPageCacheHitPercent() {
+        return minimalIngestPayload()
+                .replace("\"memoryTotal\": 8192",
+                        "\"memoryTotal\": 8192, \"pageCacheHitPercent\": 97.5");
+    }
+
     /** A sample as the agent's push buffer would send it: the normal payload plus its own timestamp. */
     public static String ingestPayloadAt(long timestamp) {
         return minimalIngestPayload().replaceFirst("\"agentVersion\": \"1.0.0\",",
