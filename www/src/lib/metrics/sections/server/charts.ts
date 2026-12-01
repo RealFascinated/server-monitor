@@ -651,6 +651,14 @@ function hostMemoryCharts(
       valueFormatter: formatMemoryBytes,
     },
     {
+      title: "Page cache hit rate",
+      description:
+        "Share of page cache lookups served without reading from disk. Low rates mean the working set no longer fits in memory.",
+      series: [chartSeries("Hit rate", host.pageCacheHitPercent)],
+      valueFormatter: formatPercentValue,
+      yRange: PERCENT_Y_RANGE,
+    },
+    {
       title: "Dirty & writeback",
       description:
         "Pages waiting to be written to disk, and pages currently under writeback.",

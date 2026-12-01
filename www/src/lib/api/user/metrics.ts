@@ -23,6 +23,7 @@ export type HostMetrics = {
   memCached?: MetricValues
   memDirtyBytes?: MetricValues
   memWritebackBytes?: MetricValues
+  pageCacheHitPercent?: MetricValues
   swapUsed?: MetricValues
   swapTotal?: MetricValues
   processCount?: MetricValues
