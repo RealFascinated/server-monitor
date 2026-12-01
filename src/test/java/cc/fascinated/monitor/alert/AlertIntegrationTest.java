@@ -42,8 +42,6 @@ class AlertIntegrationTest extends IntegrationTestBase {
     private JdbcTemplate jdbcTemplate;
     @Autowired
     private AlertStateSweeper sweeper;
-    @Autowired
-    private cc.fascinated.monitor.alert.rule.DefaultAlertRuleSeeder defaultAlertRuleSeeder;
 
     private TestAuthSupport auth;
     private String token;
@@ -397,26 +395,6 @@ class AlertIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void accountsWithoutADefaultGroupGetOneWithTheirServers() throws Exception {
-        var server = this.auth.createServer(this.token, "legacy");
-        // an account that predates alerting has no groups at all
-        this.jdbcTemplate.update("DELETE FROM alert_groups WHERE user_id = (SELECT user_id FROM server_members WHERE server_id = ? LIMIT 1)",
-                server.serverId());
-
-        this.defaultAlertRuleSeeder.backfillMissing();
-        this.defaultAlertRuleSeeder.backfillMissing();
-
-        this.mockMvc.perform(get("/v1/alerts/groups")
-                        .header("Authorization", TestAuthSupport.bearer(this.token)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].defaultGroup").value(true))
-                .andExpect(jsonPath("$[0].enabled").value(false))
-                .andExpect(jsonPath("$[0].servers[0].id").value(server.serverId()))
-                .andExpect(jsonPath("$[0].ruleCount").value(org.hamcrest.Matchers.greaterThan(10)));
-    }
-
-    @Test
     void theDefaultGroupCannotBeDeleted() throws Exception {
         String groups = this.mockMvc.perform(get("/v1/alerts/groups")
                         .header("Authorization", TestAuthSupport.bearer(this.token)))
@@ -612,7 +590,7 @@ class AlertIntegrationTest extends IntegrationTestBase {
                         .header("Authorization", TestAuthSupport.bearer(other))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"sneaky\",\"serverIds\":[%d]}".formatted(server.serverId())))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -638,7 +616,7 @@ class AlertIntegrationTest extends IntegrationTestBase {
                         .content("""
                                 {"groupId":%d,"metric":"%s","operator":"MORE_THAN","threshold":1,"severity":"WARNING"}
                                 """.formatted(group, CPU)))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isBadRequest());
     }
 
     @Test

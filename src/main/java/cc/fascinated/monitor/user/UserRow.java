@@ -14,6 +14,11 @@ import java.time.Instant;
 @NoArgsConstructor
 @Getter
 public class UserRow {
+    /** Canonical form of an email address, trimmed and lowercased. */
+    public static String normalizeEmail(String email) {
+        return email.trim().toLowerCase();
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Setter(AccessLevel.NONE)

@@ -40,7 +40,7 @@ public class ListAlertRulesTool {
             @McpToolParam(description = "Only rules in this group, id from list_alert_groups", required = false) Long groupId,
             @McpToolParam(description = "Return only this rule (still as a one-element list); groupId is then ignored", required = false) Long ruleId
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_READ);
+        UserRow user = this.auth.user(context);
         return McpJson.write(this.ruleService.list(user, new AlertRuleFilter(groupId, ruleId)));
     }
 }

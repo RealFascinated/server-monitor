@@ -3,6 +3,8 @@ package cc.fascinated.monitor.common.util;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.Nullable;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Locale;
 
 /** Numeric conversion and formatting helpers for responses. */
@@ -21,11 +23,12 @@ public class NumberUtils {
         if (Double.isNaN(value) || Double.isInfinite(value)) {
             return String.valueOf(value);
         }
-        String text = String.format(Locale.ROOT, "%." + maxDecimals + "f", value);
+        double rounded = new BigDecimal(value).setScale(maxDecimals, RoundingMode.HALF_UP).doubleValue();
+        String text = String.format(Locale.ROOT, "%." + maxDecimals + "f", rounded == 0 ? 0.0 : value);
         if (text.indexOf('.') >= 0) {
             text = text.replaceAll("0+$", "").replaceAll("\\.$", "");
         }
-        return text.equals("-0") ? "0" : text;
+        return text;
     }
 
     /** Binary-prefixed size such as {@code 1.5 KB}. */

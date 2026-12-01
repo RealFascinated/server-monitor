@@ -2,6 +2,8 @@ package cc.fascinated.monitor.metrics.server.catalog;
 
 import cc.fascinated.monitor.metrics.vm.query.Promql;
 import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.series.DiskSeries;
+import cc.fascinated.monitor.metrics.server.series.SmartSeries;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
@@ -43,8 +45,8 @@ public enum ComputedMetric {
      */
     private static String diskEtaUntilFullPromql(long serverId) {
         String selector = Promql.serverSelector(serverId);
-        String total = "monitor_disk_total_bytes" + selector;
-        String used = "monitor_disk_used_bytes" + selector;
+        String total = DiskSeries.TOTAL_BYTES.metricName() + selector;
+        String used = DiskSeries.USED_BYTES.metricName() + selector;
         String growthPerSecond = "deriv(" + used + "[" + ETA_GROWTH_WINDOW + "])";
         String history = "lifetime(" + used + "[" + ETA_GROWTH_WINDOW + "])";
         return "((" + total + " - " + used + ") / (" + growthPerSecond + " > 0)) < " + ETA_MAX_SECONDS
@@ -62,9 +64,9 @@ public enum ComputedMetric {
      */
     private static String smartEtaUntilWornOutPromql(long serverId) {
         String selector = Promql.serverSelector(serverId);
-        String used = "((monitor_smart_percentage_used" + selector + " or monitor_smart_endurance_used_percent" + selector
+        String used = "((" + SmartSeries.PERCENTAGE_USED.metricName() + selector + " or " + SmartSeries.ENDURANCE_USED_PERCENT.metricName() + selector
                 + ") > 0) < 100";
-        String powerOnHours = "monitor_smart_power_on_hours" + selector;
+        String powerOnHours = SmartSeries.POWER_ON_HOURS.metricName() + selector;
         return "((100 - (" + used + ")) / (" + used + ") * " + powerOnHours + " * 3600) < " + WEAR_ETA_MAX_SECONDS;
     }
 }

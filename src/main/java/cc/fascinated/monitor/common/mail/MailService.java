@@ -2,7 +2,7 @@ package cc.fascinated.monitor.common.mail;
 
 import cc.fascinated.monitor.common.exception.impl.InternalServerException;
 import cc.fascinated.monitor.common.util.DurationUtils;
-import cc.fascinated.monitor.common.security.MonitorProperties;
+import cc.fascinated.monitor.config.MonitorProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;

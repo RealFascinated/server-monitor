@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.user;
+package cc.fascinated.monitor.user.account;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

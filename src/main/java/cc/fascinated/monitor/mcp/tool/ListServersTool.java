@@ -42,7 +42,7 @@ public class ListServersTool {
             @McpToolParam(description = "Only servers whose name contains this text, ignoring case", required = false) String nameContains,
             @McpToolParam(description = "Only serverId, serverName, status and folderName per server (default false)", required = false) Boolean compact
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.SERVERS_READ);
+        UserRow user = this.auth.user(context);
         List<ServerResponse> servers = serverId != null
                 ? List.of(this.serverService.getServer(user, serverId))
                 : this.serverService.listServers(user, nameContains);

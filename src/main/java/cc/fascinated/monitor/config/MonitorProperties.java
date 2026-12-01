@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.common.security;
+package cc.fascinated.monitor.config;
 
 import lombok.Getter;
 import lombok.Setter;

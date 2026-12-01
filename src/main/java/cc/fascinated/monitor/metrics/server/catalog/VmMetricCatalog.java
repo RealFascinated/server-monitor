@@ -2,21 +2,8 @@ package cc.fascinated.monitor.metrics.server.catalog;
 
 import cc.fascinated.monitor.common.util.CaseUtils;
 import cc.fascinated.monitor.metrics.server.series.AgentSeries;
-import cc.fascinated.monitor.metrics.server.series.CpuCoreSeries;
-import cc.fascinated.monitor.metrics.server.series.DiskSeries;
-import cc.fascinated.monitor.metrics.server.series.DockerSeries;
-import cc.fascinated.monitor.metrics.server.series.GpuSeries;
-import cc.fascinated.monitor.metrics.server.series.HostSeries;
-import cc.fascinated.monitor.metrics.server.series.MdArraySeries;
-import cc.fascinated.monitor.metrics.server.series.NetworkSeries;
-import cc.fascinated.monitor.metrics.server.series.PsiSeries;
 import cc.fascinated.monitor.metrics.server.series.ServerStatusSeries;
-import cc.fascinated.monitor.metrics.server.series.SmartSeries;
-import cc.fascinated.monitor.metrics.server.series.TcpConnectionSeries;
-import cc.fascinated.monitor.metrics.server.series.TemperatureSeries;
 import cc.fascinated.monitor.metrics.server.model.VmGaugeSeries;
-import cc.fascinated.monitor.metrics.server.series.ZfsArcSeries;
-import cc.fascinated.monitor.metrics.server.series.ZfsPoolSeries;
 import cc.fascinated.monitor.metrics.vm.query.Promql;
 import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
 import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
@@ -26,7 +13,6 @@ import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
 import lombok.experimental.UtilityClass;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -35,7 +21,7 @@ import java.util.Map;
 /** Lookup table from metric name to its family, labels and alert metadata, built once at startup. */
 @UtilityClass
 public class VmMetricCatalog {
-	private static final VmMetricFamily[] ALL_FAMILIES = concatFamilies();
+	private static final VmMetricFamily[] ALL_FAMILIES = ServerSeriesRegistry.cataloguedSeries();
 	private static final Map<String, MetricFamily> FAMILY_BY_METRIC = buildFamilyByMetric();
 	private static final Map<String, String> FIELD_BY_METRIC = buildFieldByMetric();
 	private static final List<String> ALL_GAUGE_NAMES = buildAllGaugeNames();
@@ -91,25 +77,6 @@ public class VmMetricCatalog {
 				ServerStatusSeries.UP.metricName(),
 				Promql.serverIdsRegex(serverIds)
 		);
-	}
-
-	private static VmMetricFamily[] concatFamilies() {
-		VmMetricFamily[][] families = {
-				HostSeries.values(),
-				PsiSeries.values(),
-				CpuCoreSeries.values(),
-				DiskSeries.values(),
-				NetworkSeries.values(),
-				GpuSeries.values(),
-				DockerSeries.values(),
-				TemperatureSeries.values(),
-				ZfsArcSeries.values(),
-				ZfsPoolSeries.values(),
-				MdArraySeries.values(),
-				TcpConnectionSeries.values(),
-				SmartSeries.values()
-		};
-		return Arrays.stream(families).flatMap(Arrays::stream).toArray(VmMetricFamily[]::new);
 	}
 
 	private static Map<String, MetricFamily> buildFamilyByMetric() {

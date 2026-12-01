@@ -33,7 +33,7 @@ public class DeleteAlertRuleTool {
             McpTransportContext context,
             @McpToolParam(description = "Rule id from list_alert_rules") long ruleId
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_WRITE);
+        UserRow user = this.auth.user(context);
         this.ruleService.delete(user, ruleId);
         return McpJson.write(new McpAck("Alert rule %d deleted".formatted(ruleId)));
     }

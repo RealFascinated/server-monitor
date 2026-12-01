@@ -1,6 +1,7 @@
 package cc.fascinated.monitor.metrics.shared.domain;
 
 import cc.fascinated.monitor.common.util.NumberUtils;
+import cc.fascinated.monitor.user.preference.TemperatureUnit;
 
 /** Unit a metric is measured in, used to format alert values for humans. */
 public enum AlertUnit {
@@ -27,5 +28,20 @@ public enum AlertUnit {
             case STATE -> value >= 0.5 ? "healthy" : "unhealthy";
             case COUNT, NONE -> NumberUtils.format(value, 2);
         };
+    }
+
+    /** False for {@link #STATE} gauges, which have no value or threshold to show beyond healthy or unhealthy. */
+    public boolean isMeasured() {
+        return this != STATE;
+    }
+
+    /** What a firing alert says after "is": "above 90%", or "unhealthy" for a state gauge. */
+    public String describeFiring(AlertOperator operator, double threshold, TemperatureUnit temperatureUnit) {
+        return this == STATE ? "unhealthy" : operator.phrase() + " " + format(threshold, temperatureUnit);
+    }
+
+    /** What a resolved alert says after "is": "back below 90%", or "healthy again" for a state gauge. */
+    public String describeRecovered(AlertOperator operator, double threshold, TemperatureUnit temperatureUnit) {
+        return this == STATE ? "healthy again" : operator.recoveryPhrase() + " " + format(threshold, temperatureUnit);
     }
 }

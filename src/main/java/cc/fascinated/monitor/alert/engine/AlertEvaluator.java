@@ -1,18 +1,18 @@
 package cc.fascinated.monitor.alert.engine;
 
 import cc.fascinated.monitor.server.ingest.IngestMetricObserver;
-import cc.fascinated.monitor.alert.destination.AlertNotification;
-import cc.fascinated.monitor.alert.event.AlertResolveReason;
+import cc.fascinated.monitor.alert.engine.AlertSeriesStates.StateKey;
+import cc.fascinated.monitor.alert.model.AlertNotification;
+import cc.fascinated.monitor.alert.model.AlertResolveReason;
 import cc.fascinated.monitor.alert.model.AlertTransition;
 import cc.fascinated.monitor.alert.model.MonitorAlertProperties;
-import cc.fascinated.monitor.common.security.MonitorProperties;
 import cc.fascinated.monitor.metrics.platform.collector.PlatformMetricsRecorder;
 import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
 import cc.fascinated.monitor.metrics.server.catalog.VmMetricCatalog;
 import cc.fascinated.monitor.metrics.server.series.ServerStatusSeries;
 import cc.fascinated.monitor.metrics.vm.write.MetricSink;
 import cc.fascinated.monitor.alert.model.AlertSignal;
-import cc.fascinated.monitor.alert.model.RuleSnapshot;
+import cc.fascinated.monitor.alert.engine.RuleSnapshot;
 import cc.fascinated.monitor.alert.model.SeriesKeys;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Nullable;
@@ -21,7 +21,6 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Evaluates rules against live samples as they are ingested. Everything here is in memory; transitions are
@@ -30,22 +29,22 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Component
 public class AlertEvaluator implements IngestMetricObserver {
+    /** The server-offline metric: driven by status flips, not by the samples ingested next to it. */
+    private static final String STATUS_METRIC = ServerStatusSeries.UP.metricName();
+
     private final AlertRuleCache ruleCache;
     private final AlertDispatcher dispatcher;
     private final MonitorAlertProperties properties;
-    private final MonitorProperties monitorProperties;
     private final PlatformMetricsRecorder recorder;
-    private final ConcurrentHashMap<StateKey, TrackedSeries> states = new ConcurrentHashMap<>();
-
-    record StateKey(long ruleId, long serverId, String seriesKey) {}
+    private final AlertSeriesStates states;
 
     public AlertEvaluator(AlertRuleCache ruleCache, AlertDispatcher dispatcher, MonitorAlertProperties properties,
-                          MonitorProperties monitorProperties, PlatformMetricsRecorder recorder) {
+                          PlatformMetricsRecorder recorder, AlertSeriesStates states) {
         this.ruleCache = ruleCache;
         this.dispatcher = dispatcher;
         this.properties = properties;
-        this.monitorProperties = monitorProperties;
         this.recorder = recorder;
+        this.states = states;
     }
 
     /** Returns a sink for live ingest of this server, or null when no rule applies to it (zero cost). */
@@ -57,7 +56,7 @@ public class AlertEvaluator implements IngestMetricObserver {
             return null;
         }
         return (metric, value, labels) -> {
-            if (ServerStatusSeries.UP.metricName().equals(metric)) {
+            if (STATUS_METRIC.equals(metric)) {
                 // status is driven by onStatusChange, not by the sample written next to every ingest
                 return;
             }
@@ -77,17 +76,17 @@ public class AlertEvaluator implements IngestMetricObserver {
      */
     public void onStatusChange(long serverId, boolean up) {
         ServerRules rules = this.ruleCache.get(serverId);
-        RuleSnapshot[] statusRules = rules.byMetric().get(ServerStatusSeries.UP.metricName());
+        RuleSnapshot[] statusRules = rules.byMetric().get(STATUS_METRIC);
         if (statusRules == null) {
             return;
         }
         long nowSeconds = Instant.now().getEpochSecond();
-        Map<String, String> labels = Map.of("server_id", Long.toString(serverId));
+        Map<String, String> labels = Map.of(SeriesKeys.SERVER_ID, Long.toString(serverId));
         for (RuleSnapshot rule : statusRules) {
             if (!rule.matches(labels)) {
                 continue;
             }
-            evaluate(rules, rule, ServerStatusSeries.UP.metricName(), Map.of(), "", nowSeconds, up ? 1 : 0);
+            evaluate(rules, rule, STATUS_METRIC, Map.of(), "", nowSeconds, up ? 1 : 0);
         }
     }
 
@@ -98,7 +97,7 @@ public class AlertEvaluator implements IngestMetricObserver {
     public void sweep(long nowMillis) {
         long ttlMillis = this.properties.getStateTtl().toMillis();
         Instant now = Instant.ofEpochMilli(nowMillis);
-        for (Map.Entry<StateKey, TrackedSeries> entry : this.states.entrySet()) {
+        for (Map.Entry<StateKey, TrackedSeries> entry : this.states.entries()) {
             StateKey key = entry.getKey();
             TrackedSeries tracked = entry.getValue();
             long lastSeenMillis = tracked.state.lastSeen() * 1000;
@@ -114,49 +113,6 @@ public class AlertEvaluator implements IngestMetricObserver {
             if (tracked.state.isFiring() && !tracked.state.isSilenced()) {
                 remind(key, tracked, nowMillis, now);
             }
-        }
-    }
-
-    /** Drops all state for rules whose definition changed; their open events are closed by the caller. */
-    public void purgeRules(java.util.Collection<Long> ruleIds) {
-        if (ruleIds.isEmpty()) {
-            return;
-        }
-        this.states.keySet().removeIf(key -> ruleIds.contains(key.ruleId()));
-    }
-
-    /** Drops the state of some rules on one server, e.g. when it leaves their group. */
-    public void purgeServerRules(java.util.Collection<Long> ruleIds, long serverId) {
-        if (ruleIds.isEmpty()) {
-            return;
-        }
-        this.states.keySet().removeIf(key -> key.serverId() == serverId && ruleIds.contains(key.ruleId()));
-    }
-
-    /** Forgets all in-memory state; used by tests. */
-    public void purgeAll() {
-        this.states.clear();
-    }
-
-    /**
-     * Mutes a firing series until it gets worse than it is now. Returns that baseline, or null when nothing
-     * in memory is firing for the key (the caller then falls back to the event's recorded peak).
-     */
-    @Nullable
-    public Double silence(long ruleId, long serverId, String seriesKey) {
-        TrackedSeries tracked = this.states.get(new StateKey(ruleId, serverId, seriesKey));
-        if (tracked == null) {
-            return null;
-        }
-        double baseline = tracked.state.worstValue();
-        return tracked.state.silence(baseline) ? baseline : null;
-    }
-
-    /** Unmutes a series that had been silenced. */
-    public void unsilence(long ruleId, long serverId, String seriesKey) {
-        TrackedSeries tracked = this.states.get(new StateKey(ruleId, serverId, seriesKey));
-        if (tracked != null) {
-            tracked.state.unsilence();
         }
     }
 
@@ -247,14 +203,9 @@ public class AlertEvaluator implements IngestMetricObserver {
                                            Instant at) {
         AlertInfo info = VmMetricCatalog.alertInfoOf(rule.metric());
         return new AlertNotification(rule.id(), rule.name(), serverRules.serverId(), serverRules.serverName(),
-                serverUrl(serverRules.serverId()), rule.metric(), info.label(), tracked.labels,
+                serverRules.serverUrl(), rule.metric(), info.label(), tracked.labels,
                 rule.spec().operator(), rule.spec().threshold(), value, info.unit(), rule.temperatureUnit(), rule.severity(), transition,
                 rule.spec().windowSeconds(), firedFor, at);
-    }
-
-    private String serverUrl(long serverId) {
-        String base = this.monitorProperties.getWebsiteUrl();
-        return (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + "/servers/" + serverId;
     }
 
     private void remind(StateKey key, TrackedSeries tracked, long nowMillis, Instant now) {

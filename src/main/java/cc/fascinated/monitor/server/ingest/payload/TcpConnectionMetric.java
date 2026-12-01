@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.agent.payload;
+package cc.fascinated.monitor.server.ingest.payload;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;

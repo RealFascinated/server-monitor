@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.alert.event;
+package cc.fascinated.monitor.alert.model;
 
 /** Why an alert event was closed. Persisted by name in {@code alert_events.resolve_reason}. */
 public enum AlertResolveReason {

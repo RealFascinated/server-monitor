@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.alert.event;
 
+import cc.fascinated.monitor.alert.model.AlertResolveReason;
 import cc.fascinated.monitor.alert.model.AlertSignal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,7 +8,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Persistence of alert events, called from the dispatcher worker (never from the ingest thread). */
 @Service
@@ -89,6 +93,16 @@ public class AlertEventService {
             return 0;
         }
         return this.eventRepository.closeOpenEventsForServer(ruleIds, serverId, Instant.now(), reason);
+    }
+
+    /** Open-alert counts per rule; empty input skips the query. */
+    @Transactional(readOnly = true)
+    public Map<Long, AlertRuleEventStat> ruleStats(Collection<Long> ruleIds) {
+        if (ruleIds.isEmpty()) {
+            return Map.of();
+        }
+        return this.eventRepository.statsByRuleIds(ruleIds).stream()
+                .collect(Collectors.toMap(AlertRuleEventStat::ruleId, Function.identity()));
     }
 
     /** Every event still open, used to restore state after a restart. */

@@ -1,6 +1,6 @@
 package cc.fascinated.monitor.alert.destination.delivery;
 
-import cc.fascinated.monitor.alert.destination.AlertNotification;
+import cc.fascinated.monitor.alert.model.AlertNotification;
 import cc.fascinated.monitor.alert.model.AlertTransition;
 import cc.fascinated.monitor.common.util.Constants;
 import cc.fascinated.monitor.common.util.DurationUtils;
@@ -43,21 +43,12 @@ public class DiscordMessages {
     /** The embed title: what happened, in a few words. Details live in the embed fields. */
     public static String headline(AlertNotification alert) {
         String metric = alert.metricLabel();
-        String escalated = metric + " got worse";
-        if (alert.unit() == AlertUnit.STATE) {
-            return switch (alert.transition()) {
-                case FIRING -> metric + " is unhealthy";
-                case REPEAT -> metric + " is still unhealthy";
-                case ESCALATED -> escalated;
-                case RESOLVED -> metric + " is healthy again";
-            };
-        }
-        String threshold = alert.unit().format(alert.threshold(), alert.temperatureUnit());
+        AlertUnit unit = alert.unit();
         return switch (alert.transition()) {
-            case FIRING -> "%s is %s %s".formatted(metric, alert.operator().phrase(), threshold);
-            case REPEAT -> "%s is still %s %s".formatted(metric, alert.operator().phrase(), threshold);
-            case ESCALATED -> escalated;
-            case RESOLVED -> "%s is %s %s".formatted(metric, alert.operator().recoveryPhrase(), threshold);
+            case FIRING -> "%s is %s".formatted(metric, unit.describeFiring(alert.operator(), alert.threshold(), alert.temperatureUnit()));
+            case REPEAT -> "%s is still %s".formatted(metric, unit.describeFiring(alert.operator(), alert.threshold(), alert.temperatureUnit()));
+            case ESCALATED -> metric + " got worse";
+            case RESOLVED -> "%s is %s".formatted(metric, unit.describeRecovered(alert.operator(), alert.threshold(), alert.temperatureUnit()));
         };
     }
 
@@ -130,7 +121,7 @@ public class DiscordMessages {
         List<Map<String, Object>> fields = new ArrayList<>();
         fields.add(field("Server", escape(alert.serverName())));
         series(alert.labels()).ifPresent(series -> fields.add(field(series.name(), series.value())));
-        if (alert.unit() != AlertUnit.STATE) {
+        if (alert.unit().isMeasured()) {
             boolean resolved = alert.transition() == AlertTransition.RESOLVED;
             String window = alert.windowSeconds() > 0
                     ? " (avg " + DurationUtils.format(Duration.ofSeconds(alert.windowSeconds())) + ")" : "";

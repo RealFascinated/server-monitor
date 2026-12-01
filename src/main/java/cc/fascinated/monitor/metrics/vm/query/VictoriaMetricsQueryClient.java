@@ -2,13 +2,13 @@ package cc.fascinated.monitor.metrics.vm.query;
 
 import cc.fascinated.monitor.common.exception.impl.InternalServerException;
 import cc.fascinated.monitor.common.util.Constants;
+import cc.fascinated.monitor.metrics.vm.VmHttp;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 
 /** Runs PromQL queries against VictoriaMetrics and records their latency and outcome. */
@@ -48,25 +48,19 @@ public class VictoriaMetricsQueryClient {
                 .timeout(this.properties.getQueryTimeout())
                 .GET()
                 .build();
+        String body = VmHttp.send(this.httpClient, request, "VictoriaMetrics query");
+        VmQueryResponse parsed;
         try {
-            HttpResponse<String> response = this.httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new InternalServerException(
-                        "VictoriaMetrics query failed with status %d: %s".formatted(response.statusCode(), response.body())
-                );
-            }
-            VmQueryResponse parsed = Constants.OBJECT_MAPPER.readValue(response.body(), VmQueryResponse.class);
-            if (!"success".equals(parsed.status())) {
-                throw new InternalServerException(
-                        "VictoriaMetrics query failed: %s".formatted(parsed.error() != null ? parsed.error() : "unknown error")
-                );
-            }
-            return parsed;
-        } catch (InternalServerException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            throw new InternalServerException("VictoriaMetrics query failed: %s".formatted(ex.getMessage()));
+            parsed = Constants.OBJECT_MAPPER.readValue(body, VmQueryResponse.class);
+        } catch (RuntimeException ex) {
+            throw new InternalServerException("VictoriaMetrics query returned an unreadable response: " + ex.getMessage(), ex);
         }
+        if (!"success".equals(parsed.status())) {
+            throw new InternalServerException(
+                    "VictoriaMetrics query failed: %s".formatted(parsed.error() != null ? parsed.error() : "unknown error")
+            );
+        }
+        return parsed;
     }
 
     private URI buildInstantUri(VictoriaMetricsQuery query) {

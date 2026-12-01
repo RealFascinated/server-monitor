@@ -1,7 +1,7 @@
 package cc.fascinated.monitor.mcp.dto;
 
 import cc.fascinated.monitor.server.ServerResponse;
-import cc.fascinated.monitor.server.ServerStatus;
+import cc.fascinated.monitor.server.domain.ServerStatus;
 import org.jetbrains.annotations.Nullable;
 
 /** The few fields needed to find a server and see whether it is up; the full {@link ServerResponse} is far larger. */

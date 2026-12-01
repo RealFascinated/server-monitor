@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.agent.payload;
+package cc.fascinated.monitor.server.ingest.payload;
 
 /**
  * Linux Pressure Stall Information. Averages are the kernel's share of time the resource was

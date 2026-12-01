@@ -14,7 +14,7 @@ import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQuery;
 import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQueryClient;
 import cc.fascinated.monitor.metrics.vm.query.VmTimeSeries;
 import cc.fascinated.monitor.server.ServerService;
-import cc.fascinated.monitor.server.access.ServerPermission;
+import cc.fascinated.monitor.server.access.role.ServerPermission;
 import cc.fascinated.monitor.user.UserRow;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -124,7 +124,7 @@ public class McpMetricCatalogService {
 
     /** Metric name to the identity-label sets a server reports right now, in one VictoriaMetrics query. */
     private Map<String, Set<Map<String, String>>> reportedSeries(long serverId) {
-        String selector = Promql.vectorSelectorRegex(QueryableMetrics.names(), Map.of("server_id", Long.toString(serverId)));
+        String selector = Promql.vectorSelectorRegex(QueryableMetrics.names(), Map.of(SeriesKeys.SERVER_ID, Long.toString(serverId)));
         List<VmTimeSeries> series = this.queryClient.execute(VictoriaMetricsQuery.builder().query(selector).build())
                 .timeSeries();
         Map<String, Set<Map<String, String>>> byMetric = new TreeMap<>();

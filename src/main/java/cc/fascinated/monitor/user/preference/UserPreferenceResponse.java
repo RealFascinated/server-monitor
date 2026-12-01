@@ -1,6 +1,6 @@
 package cc.fascinated.monitor.user.preference;
 
-import cc.fascinated.monitor.settings.SettingType;
+import cc.fascinated.monitor.preference.SettingType;
 
 import java.time.Instant;
 

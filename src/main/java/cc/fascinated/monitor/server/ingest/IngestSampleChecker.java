@@ -1,15 +1,15 @@
 package cc.fascinated.monitor.server.ingest;
 
-import cc.fascinated.monitor.agent.payload.CpuCoreMetric;
-import cc.fascinated.monitor.agent.payload.DiskMetric;
-import cc.fascinated.monitor.agent.payload.DockerContainerMetric;
-import cc.fascinated.monitor.agent.payload.GpuMetric;
-import cc.fascinated.monitor.agent.payload.InterfaceMetrics;
-import cc.fascinated.monitor.agent.payload.MdArrayMetric;
-import cc.fascinated.monitor.agent.payload.SmartMetric;
-import cc.fascinated.monitor.agent.payload.TcpConnectionMetric;
-import cc.fascinated.monitor.agent.payload.TemperatureMetric;
-import cc.fascinated.monitor.agent.payload.ZfsPoolMetric;
+import cc.fascinated.monitor.server.ingest.payload.CpuCoreMetric;
+import cc.fascinated.monitor.server.ingest.payload.DiskMetric;
+import cc.fascinated.monitor.server.ingest.payload.DockerContainerMetric;
+import cc.fascinated.monitor.server.ingest.payload.GpuMetric;
+import cc.fascinated.monitor.server.ingest.payload.InterfaceMetrics;
+import cc.fascinated.monitor.server.ingest.payload.MdArrayMetric;
+import cc.fascinated.monitor.server.ingest.payload.SmartMetric;
+import cc.fascinated.monitor.server.ingest.payload.TcpConnectionMetric;
+import cc.fascinated.monitor.server.ingest.payload.TemperatureMetric;
+import cc.fascinated.monitor.server.ingest.payload.ZfsPoolMetric;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

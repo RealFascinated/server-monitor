@@ -5,7 +5,6 @@ import cc.fascinated.monitor.common.security.EncryptionService;
 import cc.fascinated.monitor.alert.model.MonitorAlertProperties;
 import org.springframework.stereotype.Component;
 
-import java.net.URI;
 import java.net.http.HttpClient;
 
 /** Builds the send target for a stored destination: decrypts its address and pairs it with the shared HTTP client. */
@@ -27,6 +26,6 @@ public class AlertDestinationTargets {
     /** Builds the delivery target for a stored destination of any kind. */
     public AlertDestinationTarget forDestination(AlertDestinationRow destination) {
         String config = this.encryptionService.decrypt(destination.getConfigEncrypted());
-        return new AlertDestinationTarget(this.httpClient, URI.create(config), this.properties.getHttpTimeout());
+        return destination.getType().target(config, this.httpClient, this.properties.getHttpTimeout());
     }
 }

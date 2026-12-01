@@ -39,7 +39,7 @@ public class SetAlertGroupServersTool {
             @McpToolParam(description = "Server ids to add, from list_servers", required = false) List<Long> add,
             @McpToolParam(description = "Server ids to remove", required = false) List<Long> remove
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_WRITE);
+        UserRow user = this.auth.user(context);
         if ((add == null || add.isEmpty()) && (remove == null || remove.isEmpty())) {
             throw new BadRequestException("Pass at least one server id in add or remove");
         }

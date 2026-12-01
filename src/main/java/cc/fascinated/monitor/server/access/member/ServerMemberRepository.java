@@ -1,5 +1,6 @@
-package cc.fascinated.monitor.server.access;
+package cc.fascinated.monitor.server.access.member;
 
+import cc.fascinated.monitor.server.access.role.ServerRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;

@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.settings;
+package cc.fascinated.monitor.preference;
 
 import cc.fascinated.monitor.common.exception.impl.BadRequestException;
 import cc.fascinated.monitor.preference.Preference;

@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.alert.event;
 
+import cc.fascinated.monitor.alert.model.AlertResolveReason;
 import cc.fascinated.monitor.alert.model.SeriesKeys;
 import cc.fascinated.monitor.alert.rule.AlertRuleRow;
 import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;

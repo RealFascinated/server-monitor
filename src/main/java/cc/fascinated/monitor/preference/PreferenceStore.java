@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.preference;
 
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -21,7 +22,7 @@ public class PreferenceStore {
 
     private final SettingRepository settingRepository;
     private final UserPreferenceRepository userPreferenceRepository;
-    private final Map<Long, Map<String, Object>> cache = new ConcurrentHashMap<>();
+    private final Map<Long, Map<String, StoredPreference>> cache = new ConcurrentHashMap<>();
 
     public PreferenceStore(SettingRepository settingRepository, UserPreferenceRepository userPreferenceRepository) {
         this.settingRepository = settingRepository;
@@ -29,42 +30,35 @@ public class PreferenceStore {
     }
 
     /**
-     * Effective global value of the preference stored under {@code key}, read through the cache.
+     * The preference stored under {@code key} for {@code ownerId}, read through the cache. While nothing is stored
+     * the value is {@code defaultValue} and the modification time is null.
      */
-    public Object get(String key, Object defaultValue) {
-        return get(key, defaultValue, GLOBAL_OWNER);
+    public StoredPreference get(String key, Object defaultValue, long ownerId) {
+        return cachedValues(ownerId).computeIfAbsent(key, ignored -> load(key, defaultValue, ownerId));
     }
 
-    /**
-     * Effective value of the preference stored under {@code key} for {@code ownerId}, read through the cache.
-     */
-    public Object get(String key, Object defaultValue, long ownerId) {
-        return cachedValues(ownerId).computeIfAbsent(key, ignored -> load(key, defaultValue, ownerId).value());
+    /** The global setting stored under {@code key}, read through the cache. */
+    public StoredPreference get(String key, Object defaultValue) {
+        return get(key, defaultValue, GLOBAL_OWNER);
     }
 
     /**
      * @param value        the effective value, the stored one or the constant's default
      * @param lastModified when the stored value was written, or null while it is still the default
      */
-    public record StoredPreference(Object value, Instant lastModified) {}
-
-    /**
-     * Stored value and its timestamp, read from the database so a stale cache is never reported.
-     */
-    public StoredPreference read(String key, Object defaultValue, long ownerId) {
-        return load(key, defaultValue, ownerId);
-    }
+    public record StoredPreference(Object value, @Nullable Instant lastModified) {}
 
     /**
      * Persists {@code value} under {@code key} and updates the cache.
      */
     public void save(String key, long ownerId, Object value) {
+        Instant lastModified;
         if (ownerId == GLOBAL_OWNER) {
-            this.settingRepository.save(new SettingRow(key, value));
+            lastModified = this.settingRepository.save(new SettingRow(key, value)).getLastModified();
         } else {
-            this.userPreferenceRepository.save(new UserPreferenceRow(ownerId, key, value));
+            lastModified = this.userPreferenceRepository.save(new UserPreferenceRow(ownerId, key, value)).getLastModified();
         }
-        cachedValues(ownerId).put(key, value);
+        cachedValues(ownerId).put(key, new StoredPreference(value, lastModified));
     }
 
     /** Drops every cached value, so the next read goes back to the database. */
@@ -88,7 +82,7 @@ public class PreferenceStore {
         );
     }
 
-    private Map<String, Object> cachedValues(long ownerId) {
+    private Map<String, StoredPreference> cachedValues(long ownerId) {
         return this.cache.computeIfAbsent(ownerId, id -> new ConcurrentHashMap<>());
     }
 }

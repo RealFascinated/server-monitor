@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.mcp.tool;
 
+import cc.fascinated.monitor.alert.model.MonitorAlertProperties;
 import cc.fascinated.monitor.alert.rule.AlertRuleRequest;
 import cc.fascinated.monitor.alert.rule.AlertRuleResponse;
 import cc.fascinated.monitor.alert.rule.AlertRuleService;
@@ -50,11 +51,11 @@ public class CreateAlertRuleTool {
             @McpToolParam(description = "Rule name, at most " + AlertRuleRequest.MAX_NAME_LENGTH + " characters (default: none, shown as the metric's displayName)", required = false) String name,
             @McpToolParam(description = "Only series with these label values, e.g. {\"disk\":\"/\"}; at most 5, keys from labelKeys and values from series in list_metrics with serverId (default: every series)", required = false) Map<String, String> labels,
             @McpToolParam(description = "Value the alert must get back past to resolve, so it does not flap: for MORE_THAN at or below threshold, for LESS_THAN at or above it (default: the threshold)", required = false) Double recoveryThreshold,
-            @McpToolParam(description = "Compare the rolling average over this many seconds, i.e. \"sustained for\": 0 = each sample, otherwise " + AlertRuleValidator.MIN_WINDOW_SECONDS + "-86400; the rule cannot fire until a full window of data exists (default 0)", required = false) Integer windowSeconds,
+            @McpToolParam(description = "Compare the rolling average over this many seconds, i.e. \"sustained for\": 0 = each sample, otherwise " + AlertRuleValidator.MIN_WINDOW_SECONDS + "-" + MonitorAlertProperties.DEFAULT_MAX_WINDOW_SECONDS + "; the rule cannot fire until a full window of data exists (default 0)", required = false) Integer windowSeconds,
             @McpToolParam(description = "Re-notify every this many seconds while still firing, " + AlertRuleRequest.MIN_REPEAT_SECONDS + "-" + AlertRuleRequest.MAX_REPEAT_SECONDS + " (30 days); omit or 0 to notify only when it fires and resolves", required = false) Integer repeatIntervalSeconds,
             @McpToolParam(description = "Start enabled (default true)", required = false) Boolean enabled
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_WRITE);
+        UserRow user = this.auth.user(context);
         Integer repeat = repeatIntervalSeconds == null || repeatIntervalSeconds == 0 ? null : repeatIntervalSeconds;
         return McpJson.write(this.ruleService.create(user, new AlertRuleRequest(groupId, name, metric, labels, operator, threshold,
                 recoveryThreshold, windowSeconds, severity, repeat, enabled)));

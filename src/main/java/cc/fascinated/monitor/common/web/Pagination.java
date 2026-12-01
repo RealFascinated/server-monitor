@@ -4,6 +4,9 @@ import cc.fascinated.monitor.common.exception.impl.BadRequestException;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
 import java.util.List;
 import java.util.function.Function;
 
@@ -79,5 +82,15 @@ public class Pagination<T> {
     }
 
     /** Page window handed to the query callback: how many items to skip and take. */
-    public record PageCallback(int limit, int skip) {}
+    public record PageCallback(int limit, int skip) {
+        /** The unsorted Spring Data page covering this window. */
+        public PageRequest toPageRequest() {
+            return PageRequest.of(this.skip / this.limit, this.limit);
+        }
+
+        /** The Spring Data page covering this window, ordered by {@code sort}. */
+        public PageRequest toPageRequest(Sort sort) {
+            return PageRequest.of(this.skip / this.limit, this.limit, sort);
+        }
+    }
 }

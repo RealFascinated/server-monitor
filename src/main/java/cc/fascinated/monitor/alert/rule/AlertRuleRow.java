@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.alert.rule;
 
+import cc.fascinated.monitor.alert.model.RuleSpec;
 import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
 import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
 import jakarta.persistence.*;
@@ -73,6 +74,28 @@ public class AlertRuleRow {
     @Column(name = "created_at", nullable = false)
     @Setter(AccessLevel.NONE)
     private Instant createdAt;
+
+    /** The editable fields as one value. */
+    public AlertRuleDefinition definition() {
+        return new AlertRuleDefinition(this.name,
+                new AlertRuleDefinition.Evaluation(this.metric, this.labelFilter == null ? Map.of() : Map.copyOf(this.labelFilter),
+                        new RuleSpec(this.operator, this.threshold, this.recoveryThreshold, this.windowSeconds)),
+                this.severity, this.repeatIntervalSeconds, this.enabled);
+    }
+
+    /** Overwrites every editable field with the definition's. */
+    public void apply(AlertRuleDefinition definition) {
+        this.name = definition.name();
+        this.metric = definition.metric();
+        this.labelFilter = definition.labelFilter();
+        this.operator = definition.spec().operator();
+        this.threshold = definition.spec().threshold();
+        this.recoveryThreshold = definition.spec().recoveryThreshold();
+        this.windowSeconds = definition.spec().windowSeconds();
+        this.severity = definition.severity();
+        this.repeatIntervalSeconds = definition.repeatIntervalSeconds();
+        this.enabled = definition.enabled();
+    }
 
     public AlertRuleRow(long userId, long groupId, Instant createdAt) {
         this.userId = userId;

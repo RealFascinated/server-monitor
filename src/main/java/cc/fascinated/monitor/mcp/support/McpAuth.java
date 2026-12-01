@@ -18,12 +18,21 @@ public class McpAuth {
     public static final String PRINCIPAL_KEY = "monitor.apiTokenPrincipal";
 
     /**
-     * Every tool calls this first: it proves the token holds {@code scope} and returns the user to act as.
+     * Proves the token holds {@code scope}; {@code McpScopeEnforcement} calls this before any tool method runs.
      *
      * @throws cc.fascinated.monitor.common.exception.impl.ForbiddenException naming the missing scope
      */
-    public UserRow require(McpTransportContext context, ApiTokenScope scope) {
-        return principal(context).orElseThrow(() -> new UnauthorizedException("Missing API token")).require(scope);
+    public void requireScope(McpTransportContext context, ApiTokenScope scope) {
+        requirePrincipal(context).require(scope);
+    }
+
+    /** The user a tool acts as; the tool's scope was already enforced before the method ran. */
+    public UserRow user(McpTransportContext context) {
+        return requirePrincipal(context).user();
+    }
+
+    private ApiTokenPrincipal requirePrincipal(McpTransportContext context) {
+        return principal(context).orElseThrow(() -> new UnauthorizedException("Missing API token"));
     }
 
     /** The caller's token, or empty when the transport carried no principal. */

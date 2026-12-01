@@ -45,7 +45,7 @@ public class ListMetricsTool {
             @McpToolParam(description = "Only these metric ids, e.g. [\"monitor_host_cpu_usage\", \"monitor_disk_usage_percent\"]", required = false) List<String> metrics,
             @McpToolParam(description = "With serverId: include each metric's label values as series (default false; large unless narrowed by group or metrics)", required = false) Boolean includeSeries
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.METRICS_READ);
+        UserRow user = this.auth.user(context);
         return McpJson.write(this.catalog.list(user, group, metrics, serverId, Boolean.TRUE.equals(includeSeries)));
     }
 }

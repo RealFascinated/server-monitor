@@ -1,10 +1,10 @@
-package cc.fascinated.monitor.alert.destination;
+package cc.fascinated.monitor.alert.model;
 
 import cc.fascinated.monitor.alert.model.AlertTransition;
 import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
 import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
 import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
-import cc.fascinated.monitor.metrics.shared.domain.TemperatureUnit;
+import cc.fascinated.monitor.user.preference.TemperatureUnit;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;

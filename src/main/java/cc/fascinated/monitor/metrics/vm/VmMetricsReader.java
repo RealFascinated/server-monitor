@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.metrics.vm;
 
+import cc.fascinated.monitor.alert.model.SeriesKeys;
 import cc.fascinated.monitor.metrics.server.catalog.ComputedMetric;
 import cc.fascinated.monitor.metrics.server.catalog.VmMetricCatalog;
 import cc.fascinated.monitor.metrics.server.model.VmGaugeSeries;
@@ -63,7 +64,7 @@ public class VmMetricsReader {
         );
         Map<Long, Double> result = new HashMap<>();
         for (VmTimeSeries series : response.timeSeries()) {
-            String serverIdLabel = series.labels().get("server_id");
+            String serverIdLabel = series.labels().get(SeriesKeys.SERVER_ID);
             if (serverIdLabel == null || series.samples().isEmpty()) {
                 continue;
             }
@@ -98,7 +99,7 @@ public class VmMetricsReader {
             if (metric == null || series.samples().isEmpty()) {
                 continue;
             }
-            String serverIdLabel = series.labels().get("server_id");
+            String serverIdLabel = series.labels().get(SeriesKeys.SERVER_ID);
             if (serverIdLabel == null) {
                 continue;
             }

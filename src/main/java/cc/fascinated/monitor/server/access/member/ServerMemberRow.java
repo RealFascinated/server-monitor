@@ -1,5 +1,6 @@
-package cc.fascinated.monitor.server.access;
+package cc.fascinated.monitor.server.access.member;
 
+import cc.fascinated.monitor.server.access.role.ServerRole;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;

@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.server.access;
+package cc.fascinated.monitor.server.access.invite;
 
 import jakarta.validation.constraints.NotBlank;
 

@@ -5,14 +5,27 @@ import cc.fascinated.monitor.server.event.ServerMemberRemovedEvent;
 import cc.fascinated.monitor.server.event.ServerMemberAddedEvent;
 import cc.fascinated.monitor.common.security.AuthUtils;
 import cc.fascinated.monitor.common.exception.impl.ConflictException;
+import cc.fascinated.monitor.common.exception.impl.ForbiddenException;
 import cc.fascinated.monitor.common.exception.impl.NotFoundException;
 import cc.fascinated.monitor.common.exception.impl.UnauthorizedException;
 import cc.fascinated.monitor.common.mail.MailService;
-import cc.fascinated.monitor.server.ServerRepository;
-import cc.fascinated.monitor.server.ServerRow;
+import cc.fascinated.monitor.server.domain.ServerRepository;
+import cc.fascinated.monitor.server.domain.ServerRow;
 import cc.fascinated.monitor.user.UserRepository;
 import cc.fascinated.monitor.user.UserRow;
-import cc.fascinated.monitor.user.UserUtils;
+import cc.fascinated.monitor.server.access.invite.PendingInviteResponse;
+import cc.fascinated.monitor.server.access.invite.ServerInviteCreatedResponse;
+import cc.fascinated.monitor.server.access.invite.ServerInvitePreviewResponse;
+import cc.fascinated.monitor.server.access.invite.ServerInviteRepository;
+import cc.fascinated.monitor.server.access.invite.ServerInviteRow;
+import cc.fascinated.monitor.server.access.invite.ServerMemberInviteRequest;
+import cc.fascinated.monitor.server.access.invite.UserPendingInviteResponse;
+import cc.fascinated.monitor.server.access.member.ServerMemberEntryResponse;
+import cc.fascinated.monitor.server.access.member.ServerMemberRepository;
+import cc.fascinated.monitor.server.access.member.ServerMemberResponse;
+import cc.fascinated.monitor.server.access.member.ServerMemberRow;
+import cc.fascinated.monitor.server.access.role.ServerPermission;
+import cc.fascinated.monitor.server.access.role.ServerRole;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -77,7 +90,7 @@ public class ServerAccessService {
     public void requirePermission(UserRow user, ServerRow server, ServerPermission permission) {
         ServerRole role = findRole(server.getId(), user.getId()).orElse(null);
         if (role == null || !role.has(permission)) {
-            throw new UnauthorizedException("You do not have permission to perform this action");
+            throw new ForbiddenException("You do not have permission to perform this action");
         }
     }
 
@@ -108,7 +121,7 @@ public class ServerAccessService {
         UserRow ownerUser = getOwnerUser(server);
 
         List<ServerMemberRow> members = this.serverMemberRepository.findByServerId(server.getId()).stream()
-                .filter(member -> member.getRole() != ServerRole.OWNER)
+                .filter(member -> member.getRole().isRemovable())
                 .toList();
         Map<Long, UserRow> usersById = loadUsers(members.stream().map(ServerMemberRow::getUserId).toList());
 
@@ -134,7 +147,7 @@ public class ServerAccessService {
     public ServerInviteCreatedResponse inviteUser(UserRow user, ServerRow server, ServerMemberInviteRequest request) {
         requirePermission(user, server, ServerPermission.INVITE_MEMBERS);
 
-        String email = UserUtils.normalizeEmail(request.email());
+        String email = UserRow.normalizeEmail(request.email());
         UserRow ownerUser = getOwnerUser(server);
 
         if (email.equalsIgnoreCase(ownerUser.getEmail())) {
@@ -147,6 +160,7 @@ public class ServerAccessService {
             }
         });
 
+        this.serverInviteRepository.deleteExpired(server.getId(), email, Instant.now());
         if (this.serverInviteRepository.existsByServerIdAndEmailIgnoreCase(server.getId(), email)) {
             throw new ConflictException("A pending invite already exists for this email");
         }
@@ -179,7 +193,7 @@ public class ServerAccessService {
     public void removeMember(UserRow user, ServerRow server, long memberUserId) {
         requirePermission(user, server, ServerPermission.REMOVE_MEMBERS);
 
-        if (findRole(server.getId(), memberUserId).orElse(null) == ServerRole.OWNER) {
+        if (findRole(server.getId(), memberUserId).map(role -> !role.isRemovable()).orElse(false)) {
             throw new ConflictException("Cannot remove the server owner");
         }
 
@@ -284,7 +298,7 @@ public class ServerAccessService {
 
     private ServerMemberResponse fulfillInvite(UserRow user, ServerInviteRow invite) {
         if (!invite.getEmail().equalsIgnoreCase(user.getEmail())) {
-            throw new UnauthorizedException("This invite was sent to a different email");
+            throw new ForbiddenException("This invite was sent to a different email");
         }
 
         if (this.serverMemberRepository.existsByServerIdAndUserId(invite.getServerId(), user.getId())) {

@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.alert.rule;
 
+import cc.fascinated.monitor.alert.model.RuleSpec;
 import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
 import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
 import jakarta.validation.constraints.Max;
@@ -38,4 +39,21 @@ public record AlertRuleRequest(
     public static final int MAX_NAME_LENGTH = 100;
     public static final int MIN_REPEAT_SECONDS = 60;
     public static final int MAX_REPEAT_SECONDS = 30 * 24 * 3600;
+
+    /** The request as a raw (not yet validated) definition; a missing {@code enabled} becomes {@code enabledWhenUnset}. */
+    public AlertRuleDefinition toDefinition(boolean enabledWhenUnset) {
+        return new AlertRuleDefinition(this.name,
+                new AlertRuleDefinition.Evaluation(this.metric, this.labelFilter,
+                        new RuleSpec(this.operator, this.threshold, this.recoveryThreshold,
+                                this.windowSeconds == null ? 0 : this.windowSeconds)),
+                this.severity, this.repeatIntervalSeconds, this.enabled != null ? this.enabled : enabledWhenUnset);
+    }
+
+    /** A request for {@code definition}, so merged edits go through the same constraints as a full one. */
+    public static AlertRuleRequest of(long groupId, AlertRuleDefinition definition) {
+        RuleSpec spec = definition.spec();
+        return new AlertRuleRequest(groupId, definition.name(), definition.metric(), definition.labelFilter(),
+                spec.operator(), spec.threshold(), spec.recoveryThreshold(), spec.windowSeconds(), definition.severity(),
+                definition.repeatIntervalSeconds(), definition.enabled());
+    }
 }

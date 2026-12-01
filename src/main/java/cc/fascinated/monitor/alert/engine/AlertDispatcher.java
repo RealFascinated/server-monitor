@@ -3,7 +3,7 @@ package cc.fascinated.monitor.alert.engine;
 import cc.fascinated.monitor.alert.destination.AlertDeliveryOutcome;
 import cc.fascinated.monitor.alert.destination.AlertDestinationRepository;
 import cc.fascinated.monitor.alert.destination.AlertDestinationRow;
-import cc.fascinated.monitor.alert.destination.AlertNotification;
+import cc.fascinated.monitor.alert.model.AlertNotification;
 import cc.fascinated.monitor.alert.destination.delivery.AlertDeliveryException;
 import cc.fascinated.monitor.alert.destination.delivery.AlertDestinationTarget;
 import cc.fascinated.monitor.alert.destination.delivery.AlertDestinationTargets;

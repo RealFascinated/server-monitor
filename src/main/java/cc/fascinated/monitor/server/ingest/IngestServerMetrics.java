@@ -1,18 +1,18 @@
 package cc.fascinated.monitor.server.ingest;
 
-import cc.fascinated.monitor.agent.payload.AgentMetrics;
-import cc.fascinated.monitor.agent.payload.DiskMetric;
-import cc.fascinated.monitor.agent.payload.DockerContainerMetric;
-import cc.fascinated.monitor.agent.payload.GpuMetric;
-import cc.fascinated.monitor.agent.payload.InterfaceMetrics;
-import cc.fascinated.monitor.agent.payload.MdArrayMetric;
-import cc.fascinated.monitor.agent.payload.PsiMetrics;
-import cc.fascinated.monitor.agent.payload.ServerDetails;
-import cc.fascinated.monitor.agent.payload.ServerMetrics;
-import cc.fascinated.monitor.agent.payload.SmartMetric;
-import cc.fascinated.monitor.agent.payload.TcpConnectionMetric;
-import cc.fascinated.monitor.agent.payload.ZfsArcMetrics;
-import cc.fascinated.monitor.agent.payload.ZfsPoolMetric;
+import cc.fascinated.monitor.server.ingest.payload.AgentMetrics;
+import cc.fascinated.monitor.server.ingest.payload.DiskMetric;
+import cc.fascinated.monitor.server.ingest.payload.DockerContainerMetric;
+import cc.fascinated.monitor.server.ingest.payload.GpuMetric;
+import cc.fascinated.monitor.server.ingest.payload.InterfaceMetrics;
+import cc.fascinated.monitor.server.ingest.payload.MdArrayMetric;
+import cc.fascinated.monitor.server.ingest.payload.PsiMetrics;
+import cc.fascinated.monitor.server.ingest.payload.ServerDetails;
+import cc.fascinated.monitor.server.ingest.payload.ServerMetrics;
+import cc.fascinated.monitor.server.ingest.payload.SmartMetric;
+import cc.fascinated.monitor.server.ingest.payload.TcpConnectionMetric;
+import cc.fascinated.monitor.server.ingest.payload.ZfsArcMetrics;
+import cc.fascinated.monitor.server.ingest.payload.ZfsPoolMetric;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;

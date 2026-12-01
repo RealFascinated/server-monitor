@@ -45,7 +45,7 @@ public class ListAlertEventsTool {
             @McpToolParam(description = "Page number, starting at 1 (default 1)", required = false) Integer page,
             @McpToolParam(description = "Items per page, 1-" + Pagination.MAX_PAGE_SIZE + " (default " + Pagination.DEFAULT_PAGE_SIZE + ")", required = false) Integer count
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_READ);
+        UserRow user = this.auth.user(context);
         return McpJson.write(this.historyService.list(user, page == null ? 1 : page, count == null ? Pagination.DEFAULT_PAGE_SIZE : count,
                 ruleId, groupId, serverId, AlertEventState.parse(state)));
     }

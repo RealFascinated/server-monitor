@@ -1,13 +1,17 @@
 package cc.fascinated.monitor.server;
 
-import cc.fascinated.monitor.server.access.ServerRole;
-import cc.fascinated.monitor.server.inventory.ServerCpuSnapshot;
-import cc.fascinated.monitor.server.inventory.ServerDiskSnapshot;
-import cc.fascinated.monitor.server.inventory.ServerInventoryResponse;
-import cc.fascinated.monitor.server.inventory.ServerMemorySnapshot;
+import cc.fascinated.monitor.server.access.role.ServerPermission;
+import cc.fascinated.monitor.server.access.role.ServerRole;
+import cc.fascinated.monitor.server.domain.ServerCpuSnapshot;
+import cc.fascinated.monitor.server.domain.ServerDiskSnapshot;
+import cc.fascinated.monitor.server.domain.ServerInventoryResponse;
+import cc.fascinated.monitor.server.domain.ServerMemorySnapshot;
+import cc.fascinated.monitor.server.domain.ServerRow;
+import cc.fascinated.monitor.server.domain.ServerStatus;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.List;
 
 /** A server as the UI sees it: its state, the caller's role and permissions, and its latest inventory. */
 public record ServerResponse(
@@ -20,7 +24,7 @@ public record ServerResponse(
         Instant lastHeartbeat,
         Double uptimePercent30d,
         ServerRole role,
-        int permissions,
+        List<ServerPermission> permissions,
         String folderName,
         ServerInventoryResponse inventory,
         @Nullable ServerCpuSnapshot cpu,
@@ -47,7 +51,7 @@ public record ServerResponse(
                 server.getLastHeartbeat(),
                 uptimePercent30d,
                 role,
-                role.permissionMask(),
+                List.copyOf(role.permissions()),
                 folderName,
                 server.getInventory() != null
                         ? ServerInventoryResponse.from(server.getInventory())

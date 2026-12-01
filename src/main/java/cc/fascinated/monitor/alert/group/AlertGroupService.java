@@ -1,17 +1,20 @@
 package cc.fascinated.monitor.alert.group;
 
 import cc.fascinated.monitor.alert.destination.AlertDestinationRepository;
+import cc.fascinated.monitor.alert.destination.AlertDestinationRow;
+import cc.fascinated.monitor.alert.event.AlertEventService;
 import cc.fascinated.monitor.alert.engine.AlertStateService;
 import cc.fascinated.monitor.alert.event.AlertRuleEventStat;
 import cc.fascinated.monitor.alert.rule.AlertRuleRepository;
 import cc.fascinated.monitor.alert.rule.AlertRuleRow;
-import cc.fascinated.monitor.alert.rule.DefaultAlertRuleSeeder;
 import cc.fascinated.monitor.common.exception.impl.BadRequestException;
 import cc.fascinated.monitor.common.exception.impl.ConflictException;
 import cc.fascinated.monitor.common.exception.impl.NotFoundException;
 import cc.fascinated.monitor.alert.model.MonitorAlertProperties;
 import cc.fascinated.monitor.server.ServerService;
-import cc.fascinated.monitor.server.access.ServerPermission;
+import cc.fascinated.monitor.server.domain.ServerRepository;
+import cc.fascinated.monitor.server.domain.ServerRow;
+import cc.fascinated.monitor.server.access.role.ServerPermission;
 import cc.fascinated.monitor.user.UserRow;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -37,13 +40,16 @@ public class AlertGroupService {
     private final MonitorAlertProperties properties;
     private final DefaultAlertRuleSeeder defaultRuleSeeder;
     private final AlertDestinationRepository destinationRepository;
-    private final AlertLookups lookups;
+    private final ServerRepository serverRepository;
+    private final AlertEventService eventService;
 
     public AlertGroupService(AlertGroupRepository groupRepository, AlertRuleRepository ruleRepository,
                              ServerService serverService, AlertStateService stateService,
                              MonitorAlertProperties properties, DefaultAlertRuleSeeder defaultRuleSeeder,
-                             AlertDestinationRepository destinationRepository, AlertLookups lookups) {
-        this.lookups = lookups;
+                             AlertDestinationRepository destinationRepository, ServerRepository serverRepository,
+                             AlertEventService eventService) {
+        this.serverRepository = serverRepository;
+        this.eventService = eventService;
         this.defaultRuleSeeder = defaultRuleSeeder;
         this.destinationRepository = destinationRepository;
         this.groupRepository = groupRepository;
@@ -190,11 +196,11 @@ public class AlertGroupService {
             return List.of();
         }
         Set<Long> serverIds = groups.stream().flatMap(group -> group.getServerIds().stream()).collect(Collectors.toSet());
-        Map<Long, String> serverNames = this.lookups.serverNames(serverIds);
-        Map<Long, String> destinationNames = this.lookups.destinationNames(groups.stream()
+        Map<Long, String> serverNames = serverNames(serverIds);
+        Map<Long, String> destinationNames = destinationNames(groups.stream()
                 .flatMap(group -> group.getDestinationIds().stream()).collect(Collectors.toSet()));
         List<AlertRuleRow> rules = this.ruleRepository.findByGroupIdIn(groups.stream().map(AlertGroupRow::getId).toList());
-        Map<Long, AlertRuleEventStat> statsByRule = this.lookups.ruleStats(rules.stream().map(AlertRuleRow::getId).toList());
+        Map<Long, AlertRuleEventStat> statsByRule = this.eventService.ruleStats(rules.stream().map(AlertRuleRow::getId).toList());
         Map<Long, List<AlertRuleRow>> rulesByGroup = rules.stream().collect(Collectors.groupingBy(AlertRuleRow::getGroupId));
         return groups.stream().map(group -> {
             List<AlertRuleRow> groupRules = rulesByGroup.getOrDefault(group.getId(), List.of());
@@ -212,5 +218,15 @@ public class AlertGroupService {
             return AlertGroupResponse.from(group, destinations, servers,
                     groupRules.size(), firing);
         }).toList();
+    }
+
+    private Map<Long, String> serverNames(Collection<Long> serverIds) {
+        return this.serverRepository.findAllById(serverIds).stream()
+                .collect(Collectors.toMap(ServerRow::getId, ServerRow::getServerName));
+    }
+
+    private Map<Long, String> destinationNames(Collection<Long> destinationIds) {
+        return this.destinationRepository.findAllById(destinationIds).stream()
+                .collect(Collectors.toMap(AlertDestinationRow::getId, AlertDestinationRow::getName));
     }
 }

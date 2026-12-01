@@ -1,5 +1,7 @@
 package cc.fascinated.monitor.server;
 
+import cc.fascinated.monitor.server.domain.ServerRow;
+import cc.fascinated.monitor.server.domain.ServerStatus;
 import java.time.Instant;
 
 /** Status summary of one server: state, last heartbeat, agent version and whether metrics exist. */

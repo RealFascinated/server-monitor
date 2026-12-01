@@ -1,6 +1,6 @@
 package cc.fascinated.monitor.admin;
 
-import cc.fascinated.monitor.server.ServerStatus;
+import cc.fascinated.monitor.server.domain.ServerStatus;
 import cc.fascinated.monitor.user.UserRepository;
 import cc.fascinated.monitor.user.session.UserSessionRepository;
 import org.springframework.jdbc.core.JdbcTemplate;

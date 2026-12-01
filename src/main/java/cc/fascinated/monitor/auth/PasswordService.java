@@ -4,7 +4,6 @@ import cc.fascinated.monitor.common.exception.impl.UnauthorizedException;
 import cc.fascinated.monitor.common.mail.MailService;
 import cc.fascinated.monitor.user.UserRepository;
 import cc.fascinated.monitor.user.UserRow;
-import cc.fascinated.monitor.user.UserUtils;
 import cc.fascinated.monitor.user.session.UserSessionRepository;
 import cc.fascinated.monitor.common.security.AuthUtils;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -60,7 +59,7 @@ public class PasswordService {
     /** Creates a reset token for the address and mails the link, doing nothing when there is no account. */
     @Transactional
     public void requestPasswordReset(String email) {
-        this.userRepository.findByEmailIgnoreCase(UserUtils.normalizeEmail(email)).ifPresent(user -> {
+        this.userRepository.findByEmailIgnoreCase(UserRow.normalizeEmail(email)).ifPresent(user -> {
             this.passwordResetTokenRepository.deleteByUserId(user.getId());
 
             String token = AuthUtils.randomToken(RESET_TOKEN_BYTES);

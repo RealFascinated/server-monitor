@@ -84,6 +84,27 @@ public final class TestAuthSupport {
         return response.isEmpty() ? null : this.objectMapper.readTree(response);
     }
 
+    /** Invites {@code memberEmail} to the server as the owner and returns the raw response of the invite call. */
+    public JsonNode invite(String ownerToken, long serverId, String memberEmail) throws Exception {
+        String response = this.mockMvc.perform(post("/v1/servers/{serverId}/members/invite", serverId)
+                        .header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s"}
+                                """.formatted(memberEmail)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return this.objectMapper.readTree(response);
+    }
+
+    /** Invites {@code memberEmail} and accepts the invite as that user, making them a VIEWER of the server. */
+    public void addViewer(String ownerToken, long serverId, String memberToken, String memberEmail) throws Exception {
+        long inviteId = invite(ownerToken, serverId, memberEmail).get("inviteId").asLong();
+        this.mockMvc.perform(post("/v1/user/invites/{inviteId}/accept", inviteId)
+                        .header("Authorization", bearer(memberToken)))
+                .andExpect(status().isOk());
+    }
+
     public static String bearer(String token) {
         return "Bearer " + token;
     }

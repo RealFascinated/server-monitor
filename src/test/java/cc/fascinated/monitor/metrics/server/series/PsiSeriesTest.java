@@ -1,7 +1,7 @@
 package cc.fascinated.monitor.metrics.server.series;
 
 import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
-import cc.fascinated.monitor.agent.payload.PsiMetrics;
+import cc.fascinated.monitor.server.ingest.payload.PsiMetrics;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 

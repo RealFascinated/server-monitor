@@ -25,11 +25,21 @@ public class AlertRuleValidator {
         this.properties = properties;
     }
 
-    /** The normalised, validated evaluation part of a rule. */
-    public record Definition(String metric, Map<String, String> labelFilter, RuleSpec spec) {}
+    /** Largest averaging window the rule limits allow, in seconds. */
+    public long maxWindowSeconds() {
+        return this.properties.getMaxWindow().toSeconds();
+    }
+
+    /** Validates a raw definition and returns it normalised: trimmed name, canonical evaluation. */
+    public AlertRuleDefinition normalise(AlertRuleDefinition raw) {
+        AlertRuleDefinition.Evaluation evaluation = validate(raw.metric(), raw.labelFilter(), raw.spec().operator(),
+                raw.spec().threshold(), raw.spec().recoveryThreshold(), raw.spec().windowSeconds());
+        String name = raw.name() == null || raw.name().isBlank() ? null : raw.name().trim();
+        return new AlertRuleDefinition(name, evaluation, raw.severity(), raw.repeatIntervalSeconds(), raw.enabled());
+    }
 
     /** Checks a rule definition against the alertable metrics and returns its normalised form. */
-    public Definition validate(String metric, @Nullable Map<String, String> labelFilter, AlertOperator operator,
+    public AlertRuleDefinition.Evaluation validate(String metric, @Nullable Map<String, String> labelFilter, AlertOperator operator,
                                double threshold, @Nullable Double recoveryThreshold, @Nullable Integer windowSeconds) {
         requireAlertable(metric);
         Map<String, String> filter = validateLabelFilter(metric, labelFilter);
@@ -55,11 +65,11 @@ public class AlertRuleValidator {
         if (!constraints.supportsWindow()) {
             window = 0;
             recoveryThreshold = null;
-        } else if (window != 0 && (window < MIN_WINDOW_SECONDS || window > this.properties.getMaxWindow().toSeconds())) {
+        } else if (window != 0 && (window < MIN_WINDOW_SECONDS || window > maxWindowSeconds())) {
             throw new BadRequestException("Window must be off or between %d seconds and %d seconds".formatted(
-                    MIN_WINDOW_SECONDS, this.properties.getMaxWindow().toSeconds()));
+                    MIN_WINDOW_SECONDS, maxWindowSeconds()));
         }
-        return new Definition(metric, filter, new RuleSpec(operator, threshold, recoveryThreshold, window));
+        return new AlertRuleDefinition.Evaluation(metric, filter, new RuleSpec(operator, threshold, recoveryThreshold, window));
     }
 
     private static void requireWithinConstraints(AlertInfo.Constraints constraints, AlertOperator operator, double threshold) {

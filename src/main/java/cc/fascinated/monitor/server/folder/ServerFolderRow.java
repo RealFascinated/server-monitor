@@ -13,6 +13,9 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ServerFolderRow {
+    /** Longest folder name the API accepts. */
+    public static final int NAME_MAX_LENGTH = 20;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Setter(AccessLevel.NONE)

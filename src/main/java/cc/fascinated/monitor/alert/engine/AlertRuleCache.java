@@ -5,12 +5,12 @@ import cc.fascinated.monitor.alert.group.AlertGroupRow;
 import cc.fascinated.monitor.alert.rule.AlertRuleRepository;
 import cc.fascinated.monitor.alert.rule.AlertRuleRow;
 import cc.fascinated.monitor.alert.model.MonitorAlertProperties;
-import cc.fascinated.monitor.metrics.shared.domain.TemperatureUnit;
-import cc.fascinated.monitor.server.ServerRepository;
-import cc.fascinated.monitor.server.ServerRow;
-import cc.fascinated.monitor.preference.PreferenceStore;
+import cc.fascinated.monitor.user.preference.TemperatureUnit;
+import cc.fascinated.monitor.server.domain.ServerRepository;
+import cc.fascinated.monitor.server.domain.ServerRow;
+import cc.fascinated.monitor.config.MonitorProperties;
 import cc.fascinated.monitor.user.preference.UserPreferencesService;
-import cc.fascinated.monitor.alert.model.RuleSnapshot;
+import cc.fascinated.monitor.alert.engine.RuleSnapshot;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -31,13 +31,15 @@ public class AlertRuleCache {
     private final ServerRepository serverRepository;
     private final AlertGroupRepository groupRepository;
     private final MonitorAlertProperties properties;
-    private final PreferenceStore preferenceStore;
+    private final UserPreferencesService preferencesService;
+    private final MonitorProperties monitorProperties;
     private final ConcurrentHashMap<Long, ServerRules> cache = new ConcurrentHashMap<>();
 
     public AlertRuleCache(AlertRuleRepository ruleRepository, ServerRepository serverRepository,
                           AlertGroupRepository groupRepository, MonitorAlertProperties properties,
-                          PreferenceStore preferenceStore) {
-        this.preferenceStore = preferenceStore;
+                          UserPreferencesService preferencesService, MonitorProperties monitorProperties) {
+        this.preferencesService = preferencesService;
+        this.monitorProperties = monitorProperties;
         this.groupRepository = groupRepository;
         this.ruleRepository = ruleRepository;
         this.serverRepository = serverRepository;
@@ -71,7 +73,7 @@ public class AlertRuleCache {
         List<AlertRuleRow> rows = this.ruleRepository.findApplicableToServer(serverId);
         long now = System.currentTimeMillis();
         if (rows.isEmpty()) {
-            return new ServerRules(serverId, "", now, Map.of());
+            return new ServerRules(serverId, "", "", now, Map.of());
         }
         String serverName = this.serverRepository.findById(serverId).map(ServerRow::getServerName).orElse("Server " + serverId);
         Map<Long, Set<Long>> destinations = new HashMap<>();
@@ -83,15 +85,17 @@ public class AlertRuleCache {
         for (AlertRuleRow row : rows) {
             if (row.isEnabled()) {
                 TemperatureUnit temperatureUnit = temperatureUnits.computeIfAbsent(row.getUserId(),
-                        userId -> TemperatureUnit.fromKey((String) this.preferenceStore.get(
-                                UserPreferencesService.Preferences.TEMPERATURE_UNIT.getKey(),
-                                UserPreferencesService.Preferences.TEMPERATURE_UNIT.getDefaultValue(), userId)));
+                        this.preferencesService::temperatureUnit);
                 grouped.computeIfAbsent(row.getMetric(), ignored -> new ArrayList<>())
                         .add(RuleSnapshot.from(row, destinations.getOrDefault(row.getGroupId(), Set.of()), temperatureUnit));
             }
         }
         Map<String, RuleSnapshot[]> byMetric = new HashMap<>(grouped.size());
         grouped.forEach((metric, rules) -> byMetric.put(metric, rules.toArray(RuleSnapshot[]::new)));
-        return new ServerRules(serverId, serverName, now, Map.copyOf(byMetric));
+        return new ServerRules(serverId, serverName, serverUrl(serverId), now, Map.copyOf(byMetric));
+    }
+
+    private String serverUrl(long serverId) {
+        return this.monitorProperties.getWebsiteUrl().replaceAll("/+$", "") + "/servers/" + serverId;
     }
 }

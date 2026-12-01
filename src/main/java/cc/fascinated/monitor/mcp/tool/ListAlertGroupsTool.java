@@ -37,7 +37,7 @@ public class ListAlertGroupsTool {
             McpTransportContext context,
             @McpToolParam(description = "Return only this group (still as a one-element list)", required = false) Long groupId
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_READ);
+        UserRow user = this.auth.user(context);
         return McpJson.write(this.groupService.list(user, groupId));
     }
 }

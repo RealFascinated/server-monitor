@@ -1,7 +1,6 @@
 package cc.fascinated.monitor.server.incident;
 
 import cc.fascinated.monitor.common.web.Pagination;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,7 +39,7 @@ public class IncidentService {
                 .getPage(page, callback -> this.incidentRepository
                         .findByServerIdOrderByStartedAtDesc(
                                 serverId,
-                                PageRequest.of(callback.skip() / callback.limit(), callback.limit()))
+                                callback.toPageRequest())
                         .stream()
                         .map(IncidentResponse::from)
                         .toList());

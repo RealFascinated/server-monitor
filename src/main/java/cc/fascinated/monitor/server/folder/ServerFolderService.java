@@ -3,7 +3,7 @@ package cc.fascinated.monitor.server.folder;
 import cc.fascinated.monitor.common.exception.impl.BadRequestException;
 import cc.fascinated.monitor.common.exception.impl.ConflictException;
 import cc.fascinated.monitor.common.exception.impl.NotFoundException;
-import cc.fascinated.monitor.server.ServerRow;
+import cc.fascinated.monitor.server.domain.ServerRow;
 import cc.fascinated.monitor.user.UserRow;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

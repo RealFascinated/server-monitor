@@ -12,7 +12,8 @@ import java.util.TreeMap;
 @UtilityClass
 public class SeriesKeys {
     private static final TypeReference<TreeMap<String, String>> LABELS = new TypeReference<>() {};
-    private static final String SERVER_ID = "server_id";
+    /** Label every stored series carries to say which server it belongs to. */
+    public static final String SERVER_ID = "server_id";
 
     /** The labels that make a series distinct, sorted and without server_id. */
     public static Map<String, String> seriesLabels(Map<String, String> labels) {

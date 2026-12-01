@@ -1,7 +1,7 @@
 package cc.fascinated.monitor.mcp;
 
 import cc.fascinated.monitor.alert.model.SeriesKeys;
-import cc.fascinated.monitor.alert.preview.SeriesFetcher;
+import cc.fascinated.monitor.metrics.vm.query.SeriesFetcher;
 import cc.fascinated.monitor.common.exception.impl.BadRequestException;
 import cc.fascinated.monitor.mcp.dto.McpMetricQueryResult;
 import cc.fascinated.monitor.mcp.dto.McpMetricSeries;
@@ -13,7 +13,7 @@ import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQuery;
 import cc.fascinated.monitor.metrics.vm.query.VmSample;
 import cc.fascinated.monitor.metrics.vm.query.VmTimeSeries;
 import cc.fascinated.monitor.server.ServerService;
-import cc.fascinated.monitor.server.access.ServerPermission;
+import cc.fascinated.monitor.server.access.role.ServerPermission;
 import cc.fascinated.monitor.user.UserRow;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;

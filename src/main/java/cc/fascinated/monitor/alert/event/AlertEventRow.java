@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.alert.event;
 
+import cc.fascinated.monitor.alert.model.AlertResolveReason;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;

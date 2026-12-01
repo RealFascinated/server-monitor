@@ -1,5 +1,6 @@
-package cc.fascinated.monitor.server.access;
+package cc.fascinated.monitor.server.access.invite;
 
+import cc.fascinated.monitor.server.access.role.ServerRole;
 import java.time.Instant;
 
 /** An outstanding invite as shown in a server's access list. */

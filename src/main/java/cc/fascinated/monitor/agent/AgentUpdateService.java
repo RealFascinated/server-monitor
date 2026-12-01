@@ -3,6 +3,7 @@ package cc.fascinated.monitor.agent;
 import cc.fascinated.monitor.agent.AgentReleaseSupport.GitHubAsset;
 import cc.fascinated.monitor.agent.AgentReleaseSupport.GitHubRelease;
 import cc.fascinated.monitor.common.exception.impl.InternalServerException;
+import cc.fascinated.monitor.metrics.vm.VmHttp;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -10,7 +11,6 @@ import tools.jackson.databind.json.JsonMapper;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -109,17 +109,11 @@ public class AgentUpdateService {
                 .GET()
                 .build();
         try {
-            HttpResponse<String> response = this.httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() >= 400) {
-                throw new InternalServerException("Failed to fetch agent releases (" + response.statusCode() + ")");
-            }
-            GitHubRelease[] releases = this.jsonMapper.readValue(response.body(), GitHubRelease[].class);
-            return List.of(releases);
-        } catch (InternalServerException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            log.warn("Failed to fetch agent releases: {}", ex.getMessage());
-            throw new InternalServerException("Failed to fetch agent releases");
+            String body = VmHttp.send(this.httpClient, request, "Fetching agent releases");
+            return List.of(this.jsonMapper.readValue(body, GitHubRelease[].class));
+        } catch (RuntimeException ex) {
+            log.warn("Failed to fetch agent releases", ex);
+            throw new InternalServerException("Failed to fetch agent releases", ex);
         }
     }
 
@@ -142,16 +136,10 @@ public class AgentUpdateService {
                 .GET()
                 .build();
         try {
-            HttpResponse<String> response = this.httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() >= 400) {
-                throw new InternalServerException("Failed to fetch agent checksums (" + response.statusCode() + ")");
-            }
-            return AgentReleaseSupport.parseChecksums(response.body());
-        } catch (InternalServerException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            log.warn("Failed to fetch agent checksums: {}", ex.getMessage());
-            throw new InternalServerException("Failed to fetch agent checksums");
+            return AgentReleaseSupport.parseChecksums(VmHttp.send(this.httpClient, request, "Fetching agent checksums"));
+        } catch (RuntimeException ex) {
+            log.warn("Failed to fetch agent checksums", ex);
+            throw new InternalServerException("Failed to fetch agent checksums", ex);
         }
     }
 

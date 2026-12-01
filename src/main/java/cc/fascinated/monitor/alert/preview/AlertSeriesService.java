@@ -7,7 +7,7 @@ import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQuery;
 import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQueryClient;
 import cc.fascinated.monitor.metrics.vm.query.VmTimeSeries;
 import cc.fascinated.monitor.server.ServerService;
-import cc.fascinated.monitor.server.access.ServerPermission;
+import cc.fascinated.monitor.server.access.role.ServerPermission;
 import cc.fascinated.monitor.user.UserRow;
 import org.springframework.stereotype.Service;
 

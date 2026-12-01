@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.user;
+package cc.fascinated.monitor.user.account;
 
 import cc.fascinated.monitor.support.IntegrationTestBase;
 import cc.fascinated.monitor.support.TestAuthSupport;

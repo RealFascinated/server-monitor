@@ -1,8 +1,8 @@
 package cc.fascinated.monitor.alert.engine;
 
-import cc.fascinated.monitor.server.ServerRepository;
-import cc.fascinated.monitor.server.ServerRow;
-import cc.fascinated.monitor.server.ServerStatus;
+import cc.fascinated.monitor.server.domain.ServerRepository;
+import cc.fascinated.monitor.server.domain.ServerRow;
+import cc.fascinated.monitor.server.domain.ServerStatus;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;

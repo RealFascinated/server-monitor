@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.common.client;
+package cc.fascinated.monitor.server;
 
 import lombok.Getter;
 import lombok.Setter;

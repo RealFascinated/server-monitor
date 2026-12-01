@@ -1,6 +1,5 @@
-package cc.fascinated.monitor.server.inventory;
+package cc.fascinated.monitor.server.domain;
 
-import cc.fascinated.monitor.server.ServerRow;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

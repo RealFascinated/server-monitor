@@ -1,6 +1,5 @@
-package cc.fascinated.monitor.server;
+package cc.fascinated.monitor.server.domain;
 
-import cc.fascinated.monitor.server.inventory.ServerInventoryRow;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -16,6 +15,9 @@ import java.time.Instant;
 @Getter
 @Setter
 public class ServerRow {
+    /** Longest server name the API accepts. */
+    public static final int NAME_MAX_LENGTH = 64;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Setter(AccessLevel.NONE)

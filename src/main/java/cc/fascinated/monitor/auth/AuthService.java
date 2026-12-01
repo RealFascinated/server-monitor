@@ -11,7 +11,6 @@ import cc.fascinated.monitor.settings.SettingsService;
 import cc.fascinated.monitor.user.UserRepository;
 import cc.fascinated.monitor.user.UserRole;
 import cc.fascinated.monitor.user.UserRow;
-import cc.fascinated.monitor.user.UserUtils;
 import cc.fascinated.monitor.user.session.SessionService;
 import cc.fascinated.monitor.user.session.AuthTokenResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -55,7 +54,7 @@ public class AuthService {
             throw new ForbiddenException("Registration is disabled");
         }
 
-        String email = UserUtils.normalizeEmail(request.email());
+        String email = UserRow.normalizeEmail(request.email());
         if (this.userRepository.existsByEmailIgnoreCase(email)) {
             throw new ConflictException("An account with this email already exists");
         }
@@ -73,13 +72,13 @@ public class AuthService {
 
     private boolean isRegistrationEnabled() {
         SettingsService.Settings setting = SettingsService.Settings.REGISTRATION_ENABLED;
-        return (boolean) this.preferenceStore.get(setting.getKey(), setting.getDefaultValue());
+        return (boolean) this.preferenceStore.get(setting.getKey(), setting.getDefaultValue()).value();
     }
 
     /** Checks the password and opens a session. */
     @Transactional
     public AuthTokenResponse login(LoginRequest request, HttpServletRequest httpRequest) {
-        String email = UserUtils.normalizeEmail(request.email());
+        String email = UserRow.normalizeEmail(request.email());
         UserRow user = this.userRepository.findByEmailIgnoreCase(email)
                 .filter(candidate -> this.passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));

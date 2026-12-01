@@ -44,8 +44,11 @@ public class MonitorAlertProperties {
     /** Timeout for one webhook request. */
     private Duration httpTimeout = Duration.ofSeconds(10);
 
+    /** Default for {@link #maxWindow}; the MCP tool descriptions advertise it, so it is a compile-time constant. */
+    public static final int DEFAULT_MAX_WINDOW_SECONDS = 24 * 3600;
+
     /** Longest averaging window a rule may use. */
-    private Duration maxWindow = Duration.ofHours(24);
+    private Duration maxWindow = Duration.ofSeconds(DEFAULT_MAX_WINDOW_SECONDS);
 
     /** Delivery attempts per notification batch before it is given up on. */
     private int maxDeliveryAttempts = 3;

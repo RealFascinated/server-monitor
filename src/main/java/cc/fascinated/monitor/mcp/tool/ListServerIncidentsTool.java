@@ -37,7 +37,7 @@ public class ListServerIncidentsTool {
             @McpToolParam(description = "Page number, starting at 1 (default 1)", required = false) Integer page,
             @McpToolParam(description = "Items per page, 1-" + Pagination.MAX_PAGE_SIZE + " (default " + Pagination.DEFAULT_PAGE_SIZE + ")", required = false) Integer count
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.SERVERS_READ);
+        UserRow user = this.auth.user(context);
         return McpJson.write(this.serverService.listIncidents(user, serverId, page == null ? 1 : page,
                 count == null ? Pagination.DEFAULT_PAGE_SIZE : count));
     }

@@ -2,6 +2,7 @@ package cc.fascinated.monitor.settings;
 
 import cc.fascinated.monitor.preference.Preference;
 import cc.fascinated.monitor.preference.PreferenceStore;
+import cc.fascinated.monitor.preference.SettingType;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.springframework.stereotype.Service;
@@ -37,7 +38,7 @@ public class SettingsService {
     }
 
     private SettingResponse toResponse(Settings setting) {
-        PreferenceStore.StoredPreference stored = this.preferenceStore.read(
+        PreferenceStore.StoredPreference stored = this.preferenceStore.get(
                 setting.getKey(), setting.getDefaultValue(), PreferenceStore.GLOBAL_OWNER);
         return new SettingResponse(setting.getKey(), setting.getType(), stored.value(), stored.lastModified());
     }

@@ -33,7 +33,7 @@ public class TestAlertDestinationTool {
             McpTransportContext context,
             @McpToolParam(description = "Destination id from list_alert_destinations") long destinationId
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_WRITE);
+        UserRow user = this.auth.user(context);
         this.destinationService.test(user, destinationId);
         return McpJson.write(new McpAck("Test message sent to destination %d".formatted(destinationId)));
     }

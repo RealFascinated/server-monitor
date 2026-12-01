@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.metrics.shared.domain;
+package cc.fascinated.monitor.user.preference;
 
 import cc.fascinated.monitor.preference.Preference;
 import lombok.Getter;
@@ -17,16 +17,6 @@ public enum TemperatureUnit implements Preference {
     private final String symbol;
     private final double scale;
     private final double offset;
-
-    /** Unit for a stored preference key, falling back to Celsius when the key is unknown. */
-    public static TemperatureUnit fromKey(String key) {
-        for (TemperatureUnit unit : values()) {
-            if (unit.key.equals(key)) {
-                return unit;
-            }
-        }
-        return CELSIUS;
-    }
 
     /** Converts a Celsius reading into this unit. */
     public double fromCelsius(double celsius) {

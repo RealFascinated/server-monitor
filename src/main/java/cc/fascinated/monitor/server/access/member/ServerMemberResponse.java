@@ -1,6 +1,7 @@
-package cc.fascinated.monitor.server.access;
+package cc.fascinated.monitor.server.access.member;
 
-import cc.fascinated.monitor.server.ServerRow;
+import cc.fascinated.monitor.server.domain.ServerRow;
+import cc.fascinated.monitor.server.access.role.ServerRole;
 
 import java.time.Instant;
 

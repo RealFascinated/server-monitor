@@ -1,10 +1,11 @@
-package cc.fascinated.monitor.user;
+package cc.fascinated.monitor.user.account;
 
 import cc.fascinated.monitor.common.security.AuthUtils;
 import cc.fascinated.monitor.auth.AuthenticatedUser;
 import cc.fascinated.monitor.auth.PasswordService;
 import cc.fascinated.monitor.user.session.SessionService;
 import cc.fascinated.monitor.user.session.UserSessionResponse;
+import cc.fascinated.monitor.user.UserRow;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;

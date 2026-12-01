@@ -7,7 +7,7 @@ import cc.fascinated.monitor.common.client.InternetConnectivityService;
 import cc.fascinated.monitor.common.exception.impl.NotFoundException;
 import cc.fascinated.monitor.common.util.NumberUtils;
 import cc.fascinated.monitor.common.web.Pagination;
-import cc.fascinated.monitor.common.client.MonitorServerProperties;
+import cc.fascinated.monitor.server.MonitorServerProperties;
 import cc.fascinated.monitor.metrics.server.series.DiskSeries;
 import cc.fascinated.monitor.metrics.server.series.HostSeries;
 import cc.fascinated.monitor.metrics.server.model.VmGaugeSeries;
@@ -15,12 +15,9 @@ import cc.fascinated.monitor.metrics.shared.domain.MetricQueryWindow;
 import cc.fascinated.monitor.metrics.shared.response.ServerMetricsResponse;
 import cc.fascinated.monitor.metrics.vm.VictoriaMetricsWriteClient;
 import cc.fascinated.monitor.metrics.vm.VmMetricsReader;
-import cc.fascinated.monitor.server.access.ServerAccessListResponse;
 import cc.fascinated.monitor.server.access.ServerAccessService;
-import cc.fascinated.monitor.server.access.ServerInviteCreatedResponse;
-import cc.fascinated.monitor.server.access.ServerMemberInviteRequest;
-import cc.fascinated.monitor.server.access.ServerPermission;
-import cc.fascinated.monitor.server.access.ServerRole;
+import cc.fascinated.monitor.server.access.role.ServerPermission;
+import cc.fascinated.monitor.server.access.role.ServerRole;
 import cc.fascinated.monitor.server.folder.ServerFolderAssignmentResponse;
 import cc.fascinated.monitor.server.folder.ServerFolderService;
 import cc.fascinated.monitor.server.folder.UpdateServerFolderRequest;
@@ -28,10 +25,13 @@ import cc.fascinated.monitor.server.incident.IncidentResponse;
 import cc.fascinated.monitor.server.incident.IncidentService;
 import cc.fascinated.monitor.server.ingest.IngestTokenResponse;
 import cc.fascinated.monitor.server.ingest.ServerIngestService;
-import cc.fascinated.monitor.server.inventory.ServerCpuSnapshot;
-import cc.fascinated.monitor.server.inventory.ServerDiskSnapshot;
-import cc.fascinated.monitor.server.inventory.ServerMemorySnapshot;
+import cc.fascinated.monitor.server.domain.ServerCpuSnapshot;
+import cc.fascinated.monitor.server.domain.ServerDiskSnapshot;
+import cc.fascinated.monitor.server.domain.ServerMemorySnapshot;
 import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.server.domain.ServerRepository;
+import cc.fascinated.monitor.server.domain.ServerRow;
+import cc.fascinated.monitor.server.domain.ServerStatus;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -40,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -49,6 +50,18 @@ import java.util.UUID;
 @Service
 @Slf4j
 public class ServerService {
+    /** Names starting with a non-letter (digits, symbols) sort first, then the rest case-insensitively. */
+    private static final Comparator<ServerRow> SERVER_NAME_ORDER = Comparator.comparing(
+            ServerRow::getServerName,
+            (left, right) -> {
+                boolean leftStartsWithLetter = startsWithLetter(left);
+                if (leftStartsWithLetter != startsWithLetter(right)) {
+                    return leftStartsWithLetter ? 1 : -1;
+                }
+                return String.CASE_INSENSITIVE_ORDER.compare(left, right);
+            }
+    );
+
     private final ServerRepository serverRepository;
     private final VictoriaMetricsWriteClient victoriaMetricsWriteClient;
     private final VmMetricsReader vmMetricsReader;
@@ -193,31 +206,6 @@ public class ServerService {
         return this.vmMetricsReader.readDashboard(server.getId(), window);
     }
 
-    /** Members and pending invites of a server. */
-    public ServerAccessListResponse listMembers(UserRow user, long serverId) {
-        return this.serverAccessService.listAccess(user, this.serverRepository.findByIdOrThrow(serverId));
-    }
-
-    /** Invites a user to the server. */
-    public ServerInviteCreatedResponse inviteMember(UserRow user, long serverId, ServerMemberInviteRequest request) {
-        return this.serverAccessService.inviteUser(user, this.serverRepository.findByIdOrThrow(serverId), request);
-    }
-
-    /** Removes a member from the server. */
-    public void removeMember(UserRow user, long serverId, long memberUserId) {
-        this.serverAccessService.removeMember(user, this.serverRepository.findByIdOrThrow(serverId), memberUserId);
-    }
-
-    /** Removes the caller from the server. */
-    public void leaveServer(UserRow user, long serverId) {
-        this.serverAccessService.leaveServer(user, this.serverRepository.findByIdOrThrow(serverId));
-    }
-
-    /** Revokes a pending invite. */
-    public void revokeInvite(UserRow user, long serverId, long inviteId) {
-        this.serverAccessService.revokeInvite(user, this.serverRepository.findByIdOrThrow(serverId), inviteId);
-    }
-
     /** Creates a server owned by the caller, optionally in a folder, and issues its first ingest token. */
     @Transactional
     public CreatedServerResponse createServer(UserRow user, ServerCreateRequest createRequest) {
@@ -279,8 +267,12 @@ public class ServerService {
             return List.of();
         }
         List<ServerRow> servers = new ArrayList<>(this.serverRepository.findAllById(serverIds));
-        servers.sort(ServerUtils.NAME_ORDER);
+        servers.sort(SERVER_NAME_ORDER);
         return servers;
+    }
+
+    private static boolean startsWithLetter(String name) {
+        return !name.isEmpty() && Character.isLetter(name.charAt(0));
     }
 
     /** The caller's role on a server they just passed a permission check for. */

@@ -4,12 +4,14 @@ import jakarta.annotation.PostConstruct;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 
 /** Connection, timeout and deletion settings for the VictoriaMetrics instance metrics are written to and read from. */
+@Slf4j
 @Getter
 @Setter
 @Validated
@@ -31,15 +33,20 @@ public class VictoriaMetricsProperties {
 
     private Duration writeTimeout = Duration.ofSeconds(30);
 
-    /**
-     * Refuses to start on the shipped placeholder token, the same way the encryption secret is guarded,
-     * so a deployment never believes deletes are authenticated when they are not.
-     */
+    /** Warns at startup about the shipped placeholder token; deletes fail only when they actually need it. */
     @PostConstruct
-    void rejectPlaceholderDeleteToken() {
+    void warnOnPlaceholderDeleteToken() {
         if (PLACEHOLDER_DELETE_TOKEN.equals(this.deleteToken)) {
-            throw new IllegalStateException("monitor.victoriametrics.delete-token must be configured");
+            log.warn("monitor.victoriametrics.delete-token is still the placeholder; deleting server series will fail until it is set");
         }
+    }
+
+    /** The token to authenticate deletes with (empty for none); throws while it is still the placeholder. */
+    public String deleteAuthKey() {
+        if (PLACEHOLDER_DELETE_TOKEN.equals(this.deleteToken)) {
+            throw new IllegalStateException("monitor.victoriametrics.delete-token must be configured to delete series");
+        }
+        return this.deleteToken == null ? "" : this.deleteToken;
     }
 
     public String getBaseUrl() {

@@ -1,6 +1,6 @@
 package cc.fascinated.monitor.alert.destination.delivery;
 
-import cc.fascinated.monitor.alert.destination.AlertNotification;
+import cc.fascinated.monitor.alert.model.AlertNotification;
 import cc.fascinated.monitor.common.util.Constants;
 import cc.fascinated.monitor.alert.model.MonitorAlertProperties;
 import lombok.experimental.UtilityClass;

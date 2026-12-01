@@ -1,7 +1,7 @@
 package cc.fascinated.monitor.alert.model;
 
-import cc.fascinated.monitor.alert.destination.AlertNotification;
-import cc.fascinated.monitor.alert.event.AlertResolveReason;
+import cc.fascinated.monitor.alert.model.AlertNotification;
+import cc.fascinated.monitor.alert.model.AlertResolveReason;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Instant;

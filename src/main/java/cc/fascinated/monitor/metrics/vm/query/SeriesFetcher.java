@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.alert.preview;
+package cc.fascinated.monitor.metrics.vm.query;
 
 import cc.fascinated.monitor.alert.model.SeriesKeys;
 import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQuery;

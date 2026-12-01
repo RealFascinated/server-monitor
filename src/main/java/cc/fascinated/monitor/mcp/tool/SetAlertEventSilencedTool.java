@@ -1,6 +1,6 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.alert.event.AlertHistoryService;
+import cc.fascinated.monitor.alert.engine.AlertSilenceService;
 import cc.fascinated.monitor.mcp.dto.McpAck;
 import cc.fascinated.monitor.mcp.support.McpAuth;
 import cc.fascinated.monitor.mcp.support.McpJson;
@@ -16,11 +16,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class SetAlertEventSilencedTool {
     private final McpAuth auth;
-    private final AlertHistoryService historyService;
+    private final AlertSilenceService silenceService;
 
-    public SetAlertEventSilencedTool(McpAuth auth, AlertHistoryService historyService) {
+    public SetAlertEventSilencedTool(McpAuth auth, AlertSilenceService silenceService) {
         this.auth = auth;
-        this.historyService = historyService;
+        this.silenceService = silenceService;
     }
 
     /** Sets the silenced flag on one event the token's user owns. */
@@ -36,8 +36,8 @@ public class SetAlertEventSilencedTool {
             @McpToolParam(description = "Event id from list_alert_events") long eventId,
             @McpToolParam(description = "true to silence, false to unsilence") boolean silenced
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_WRITE);
-        this.historyService.setSilenced(user, eventId, silenced);
+        UserRow user = this.auth.user(context);
+        this.silenceService.setSilenced(user, eventId, silenced);
         return McpJson.write(new McpAck("Alert event %d %s".formatted(eventId, silenced ? "silenced" : "unsilenced")));
     }
 }

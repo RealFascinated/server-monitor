@@ -1,6 +1,6 @@
 package cc.fascinated.monitor.server.access;
 
-import cc.fascinated.monitor.server.ServerRow;
+import cc.fascinated.monitor.server.domain.ServerRow;
 import cc.fascinated.monitor.server.ingest.ServerIngestService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.NonNull;

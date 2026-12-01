@@ -27,12 +27,12 @@ public class ListAlertDestinationsTool {
     /** Lists the user's destinations with their targets masked. */
     @RequiresScope(ApiTokenScope.ALERTS_READ)
     @McpTool(name = "list_alert_destinations", description = """
-            Lists where alerts are delivered: id, name, type (DISCORD_WEBHOOK), maskedUrl (the secret part is \
+            Lists where alerts are delivered: id, name, type, maskedUrl (the secret part is \
             hidden) and groupCount, how many alert groups use it. Each group notifies all of its destinations (see \
             destinations in list_alert_groups); a group without any notifies nobody. Destinations are created and \
             changed in the dashboard only.""")
     public String listAlertDestinations(McpTransportContext context) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_READ);
+        UserRow user = this.auth.user(context);
         return McpJson.write(this.destinationService.list(user));
     }
 }

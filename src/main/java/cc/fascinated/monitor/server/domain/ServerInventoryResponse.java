@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.server.inventory;
+package cc.fascinated.monitor.server.domain;
 
 /** Static server inventory plus the latest CPU, memory and disk snapshots. */
 public record ServerInventoryResponse(

@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.common.client;
 
+import cc.fascinated.monitor.server.MonitorServerProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 

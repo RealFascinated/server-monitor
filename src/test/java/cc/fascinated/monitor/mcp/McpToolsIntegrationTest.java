@@ -11,13 +11,16 @@ import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,17 +90,17 @@ class McpToolsIntegrationTest extends IntegrationTestBase {
         return result;
     }
 
+    /** Polls the tool until it succeeds and {@code done} accepts the result; fails with the last result on timeout. */
     private McpTestSupport.ToolResult awaitResult(String tool, Map<String, Object> args,
-                                                  Predicate<McpTestSupport.ToolResult> done) throws Exception {
-        McpTestSupport.ToolResult result = null;
-        for (int attempt = 0; attempt < 60; attempt++) {
-            result = this.mcp.call(this.all, tool, args);
-            if (!result.isError() && done.test(result)) {
-                return result;
-            }
-            Thread.sleep(250);
-        }
-        throw new AssertionError("Timed out waiting for " + tool + ", last result: " + (result == null ? null : result.text()));
+                                                  Predicate<McpTestSupport.ToolResult> done) {
+        AtomicReference<McpTestSupport.ToolResult> latest = new AtomicReference<>();
+        await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(250)).untilAsserted(() -> {
+            McpTestSupport.ToolResult result = this.mcp.call(this.all, tool, args);
+            latest.set(result);
+            assertThat(result.isError()).as("%s: %s", tool, result.text()).isFalse();
+            assertThat(done.test(result)).as("%s not ready: %s", tool, result.text()).isTrue();
+        });
+        return latest.get();
     }
 
     private Map<String, Object> args(Object... keyValues) {

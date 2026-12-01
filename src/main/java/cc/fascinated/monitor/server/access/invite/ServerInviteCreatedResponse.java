@@ -1,5 +1,6 @@
-package cc.fascinated.monitor.server.access;
+package cc.fascinated.monitor.server.access.invite;
 
+import cc.fascinated.monitor.server.access.role.ServerRole;
 import java.time.Instant;
 
 /** A freshly created invite, including the raw token that is mailed out. */

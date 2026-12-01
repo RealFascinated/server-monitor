@@ -1,45 +1,33 @@
 package cc.fascinated.monitor.server.ingest;
 
 import cc.fascinated.monitor.metrics.vm.write.MetricSink;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import cc.fascinated.monitor.server.event.ServerStatusChangedEvent;
 import cc.fascinated.monitor.common.util.TransactionUtils;
 import cc.fascinated.monitor.common.security.AuthUtils;
 import cc.fascinated.monitor.common.exception.impl.BadRequestException;
 import cc.fascinated.monitor.common.exception.impl.UnauthorizedException;
-import cc.fascinated.monitor.common.util.Utils;
 import cc.fascinated.monitor.metrics.platform.collector.PlatformMetricsRecorder;
-import cc.fascinated.monitor.metrics.server.series.AgentSeries;
-import cc.fascinated.monitor.metrics.server.series.CpuCoreSeries;
-import cc.fascinated.monitor.metrics.server.series.DiskSeries;
-import cc.fascinated.monitor.metrics.server.series.DockerSeries;
-import cc.fascinated.monitor.metrics.server.series.GpuSeries;
-import cc.fascinated.monitor.metrics.server.series.HostSeries;
-import cc.fascinated.monitor.metrics.server.series.MdArraySeries;
-import cc.fascinated.monitor.metrics.server.series.NetworkSeries;
-import cc.fascinated.monitor.metrics.server.series.PsiSeries;
+import cc.fascinated.monitor.metrics.server.catalog.ServerSeriesRegistry;
 import cc.fascinated.monitor.metrics.server.series.ServerStatusSeries;
-import cc.fascinated.monitor.metrics.server.series.SmartSeries;
-import cc.fascinated.monitor.metrics.server.series.TcpConnectionSeries;
-import cc.fascinated.monitor.metrics.server.series.TemperatureSeries;
-import cc.fascinated.monitor.metrics.server.series.ZfsArcSeries;
-import cc.fascinated.monitor.metrics.server.series.ZfsPoolSeries;
 import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
 import cc.fascinated.monitor.metrics.vm.VictoriaMetricsWriteClient;
-import cc.fascinated.monitor.server.ServerRepository;
-import cc.fascinated.monitor.server.ServerRow;
-import cc.fascinated.monitor.server.ServerStatus;
+import cc.fascinated.monitor.server.domain.ServerRepository;
+import cc.fascinated.monitor.server.domain.ServerRow;
+import cc.fascinated.monitor.server.domain.ServerStatus;
 import cc.fascinated.monitor.server.incident.IncidentService;
 import cc.fascinated.monitor.server.ingest.IngestBatchValidator.AcceptedSample;
 import cc.fascinated.monitor.server.ingest.IngestBatchValidator.BatchPlan;
-import cc.fascinated.monitor.agent.payload.ServerDetails;
-import cc.fascinated.monitor.agent.payload.ServerMetrics;
-import cc.fascinated.monitor.server.inventory.ServerInventoryRow;
+import cc.fascinated.monitor.server.ingest.payload.ServerDetails;
+import cc.fascinated.monitor.server.domain.ServerInventoryRow;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -58,7 +46,7 @@ public class ServerIngestService {
     private final IngestBatchValidator batchValidator;
     private final BackfillLimiter backfillLimiter;
     private final ApplicationEventPublisher eventPublisher;
-    private final List<IngestMetricObserver> metricObservers;
+    private final ObjectProvider<IngestMetricObserver> metricObserver;
 
     public ServerIngestService(ServerRepository serverRepository,
                                ServerIngestTokenRepository serverIngestTokenRepository,
@@ -69,7 +57,7 @@ public class ServerIngestService {
                                IngestBatchValidator batchValidator,
                                BackfillLimiter backfillLimiter,
                                ApplicationEventPublisher eventPublisher,
-                               List<IngestMetricObserver> metricObservers) {
+                               ObjectProvider<IngestMetricObserver> metricObserver) {
         this.serverRepository = serverRepository;
         this.serverIngestTokenRepository = serverIngestTokenRepository;
         this.platformMetricsRecorder = platformMetricsRecorder;
@@ -79,7 +67,7 @@ public class ServerIngestService {
         this.batchValidator = batchValidator;
         this.backfillLimiter = backfillLimiter;
         this.eventPublisher = eventPublisher;
-        this.metricObservers = metricObservers;
+        this.metricObserver = metricObserver;
     }
 
     /**
@@ -121,7 +109,7 @@ public class ServerIngestService {
         StringBuilder buffer = new StringBuilder();
         MetricWriteContext ctx = new MetricWriteContext(buffer, server.getId(), now.getEpochSecond(),
                 observerSink(server.getId(), now.getEpochSecond()));
-        writeSeries(ctx, metrics);
+        ServerSeriesRegistry.write(ctx, metrics);
         ServerStatusSeries.writeOnline(ctx);
         this.victoriaMetricsWriteClient.flush(buffer.toString());
 
@@ -149,7 +137,8 @@ public class ServerIngestService {
             if (!accepted.isEmpty()) {
                 StringBuilder buffer = new StringBuilder();
                 for (AcceptedSample sample : accepted) {
-                    writeSeries(new MetricWriteContext(buffer, server.getId(), sample.timestamp().getEpochSecond()),
+                    ServerSeriesRegistry.write(
+                            new MetricWriteContext(buffer, server.getId(), sample.timestamp().getEpochSecond()),
                             sample.metrics());
                 }
                 this.victoriaMetricsWriteClient.flush(buffer.toString());
@@ -184,30 +173,6 @@ public class ServerIngestService {
         inventory.setSocketCount(serverDetails.socketCount());
         server.setLastUptimeSeconds(serverDetails.uptimeSeconds());
         server.setLastUpdated(sampledAt);
-    }
-
-    private static void writeSeries(MetricWriteContext ctx, IngestServerMetrics metrics) {
-        ServerMetrics serverMetrics = metrics.serverMetrics();
-        HostSeries.write(ctx, serverMetrics, metrics.serverDetails());
-        Utils.forEach(serverMetrics.cpuCoreMetrics(), core -> CpuCoreSeries.write(ctx, core));
-        Utils.forEach(serverMetrics.temperatureMetrics(), reading -> TemperatureSeries.write(ctx, reading));
-        Utils.forEach(metrics.interfaceMetrics(), iface -> NetworkSeries.write(ctx, iface));
-        Utils.forEach(metrics.diskMetrics(), disk -> DiskSeries.write(ctx, disk));
-        Utils.forEach(metrics.gpuMetrics(), gpu -> GpuSeries.write(ctx, gpu));
-        if (metrics.zfsArcMetrics() != null) {
-            ZfsArcSeries.write(ctx, metrics.zfsArcMetrics());
-        }
-        if (metrics.psiMetrics() != null) {
-            PsiSeries.write(ctx, metrics.psiMetrics());
-        }
-        Utils.forEach(metrics.zfsPoolMetrics(), pool -> ZfsPoolSeries.write(ctx, pool));
-        Utils.forEach(metrics.mdArrayMetrics(), array -> MdArraySeries.write(ctx, array));
-        Utils.forEach(metrics.dockerContainers(), container -> DockerSeries.write(ctx, container));
-        Utils.forEach(metrics.tcpConnectionMetrics(), tcp -> TcpConnectionSeries.write(ctx, tcp));
-        Utils.forEach(metrics.smartMetrics(), disk -> SmartSeries.write(ctx, disk));
-        if (metrics.agentMetrics() != null) {
-            AgentSeries.write(ctx, metrics.agentMetrics());
-        }
     }
 
     /** Writes a down status series for each server in one flush, used when several servers go offline together. */
@@ -259,20 +224,10 @@ public class ServerIngestService {
         TransactionUtils.afterCommit(() -> this.eventPublisher.publishEvent(new ServerStatusChangedEvent(serverId, true)));
     }
 
-    /** Combines the sinks of every observer interested in this server, or null when none are. */
-    private MetricSink observerSink(long serverId, long timestampSeconds) {
-        List<MetricSink> sinks = this.metricObservers.stream()
-                .map(observer -> observer.sinkFor(serverId, timestampSeconds))
-                .filter(java.util.Objects::nonNull)
-                .toList();
-        if (sinks.isEmpty()) {
-            return null;
-        }
-        return (metricName, value, labels) -> {
-            for (MetricSink sink : sinks) {
-                sink.accept(metricName, value, labels);
-            }
-        };
+    /** The observer's sink for this server, or null when no observer is registered or it has nothing to watch. */
+    private @Nullable MetricSink observerSink(long serverId, long timestampSeconds) {
+        IngestMetricObserver observer = this.metricObserver.getIfAvailable();
+        return observer == null ? null : observer.sinkFor(serverId, timestampSeconds);
     }
 
     private static ServerInventoryRow getOrCreateInventory(ServerRow server) {

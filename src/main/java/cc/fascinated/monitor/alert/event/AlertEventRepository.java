@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.alert.event;
 
+import cc.fascinated.monitor.alert.model.AlertResolveReason;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;

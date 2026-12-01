@@ -11,7 +11,7 @@ public record AlertDestinationRequest(
         String name,
         @NotNull(message = "Type is required")
         AlertDestination type,
-        @NotBlank(message = "Webhook URL must not be empty")
-        @Size(max = 512, message = "Webhook URL must be at most 512 characters")
+        @NotBlank(message = "Config must not be empty")
+        @Size(max = 512, message = "Config must be at most 512 characters")
         String config
 ) {}

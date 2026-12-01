@@ -1,6 +1,7 @@
 package cc.fascinated.monitor.mcp.tool;
 
 import cc.fascinated.monitor.alert.preview.AlertPreviewRequest;
+import cc.fascinated.monitor.alert.rule.AlertRuleValidator;
 import cc.fascinated.monitor.alert.preview.AlertPreviewService;
 import cc.fascinated.monitor.mcp.dto.McpAlertPreview;
 import cc.fascinated.monitor.mcp.support.McpAuth;
@@ -48,10 +49,10 @@ public class PreviewAlertRuleTool {
             @McpToolParam(description = "Threshold in the metric's unit (percent metrics are 0-100)") double threshold,
             @McpToolParam(description = "Only series with these label values, e.g. {\"disk\":\"/\"} (default: every series)", required = false) Map<String, String> labels,
             @McpToolParam(description = "Value the alert must get back past to resolve: for MORE_THAN at or below threshold, for LESS_THAN at or above it (default: the threshold)", required = false) Double recoveryThreshold,
-            @McpToolParam(description = "Compare the rolling average over this many seconds: 0 = each sample, otherwise 10-86400 (default 0)", required = false) Integer windowSeconds,
+            @McpToolParam(description = "Compare the rolling average over this many seconds: 0 = each sample, otherwise " + AlertRuleValidator.MIN_WINDOW_SECONDS + "-" + cc.fascinated.monitor.alert.model.MonitorAlertProperties.DEFAULT_MAX_WINDOW_SECONDS + " (default 0)", required = false) Integer windowSeconds,
             @McpToolParam(description = "Hours of history to replay, 1-168 (default 24)", required = false) Integer rangeHours
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_READ);
+        UserRow user = this.auth.user(context);
         return McpJson.write(McpAlertPreview.from(this.previewService.preview(user, new AlertPreviewRequest(serverId, metric, labels,
                 operator, threshold, recoveryThreshold, windowSeconds,
                 rangeHours == null ? DEFAULT_RANGE_HOURS : rangeHours))));

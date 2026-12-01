@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.server;
+package cc.fascinated.monitor.server.domain;
 
 import cc.fascinated.monitor.common.exception.impl.NotFoundException;
 import org.springframework.data.jpa.repository.JpaRepository;

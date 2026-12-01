@@ -1,6 +1,7 @@
 package cc.fascinated.monitor.mcp.tool;
 
 import cc.fascinated.monitor.alert.rule.AlertRulePatch;
+import cc.fascinated.monitor.alert.model.MonitorAlertProperties;
 import cc.fascinated.monitor.alert.rule.AlertRuleRequest;
 import cc.fascinated.monitor.alert.rule.AlertRuleService;
 import cc.fascinated.monitor.alert.rule.AlertRuleValidator;
@@ -47,12 +48,12 @@ public class UpdateAlertRuleTool {
             @McpToolParam(description = "MORE_THAN or LESS_THAN; also pass a recoveryThreshold on the new side if the rule has one", required = false) AlertOperator operator,
             @McpToolParam(description = "New threshold in the metric's unit", required = false) Double threshold,
             @McpToolParam(description = "New recovery threshold; set it equal to threshold to remove the hysteresis", required = false) Double recoveryThreshold,
-            @McpToolParam(description = "New averaging window in seconds: 0 turns averaging off, otherwise " + AlertRuleValidator.MIN_WINDOW_SECONDS + "-86400", required = false) Integer windowSeconds,
+            @McpToolParam(description = "New averaging window in seconds: 0 turns averaging off, otherwise " + AlertRuleValidator.MIN_WINDOW_SECONDS + "-" + MonitorAlertProperties.DEFAULT_MAX_WINDOW_SECONDS, required = false) Integer windowSeconds,
             @McpToolParam(description = "WARNING or CRITICAL", required = false) AlertSeverity severity,
             @McpToolParam(description = "New repeat interval in seconds, " + AlertRuleRequest.MIN_REPEAT_SECONDS + "-" + AlertRuleRequest.MAX_REPEAT_SECONDS + "; 0 stops repeat notifications", required = false) Integer repeatIntervalSeconds,
             @McpToolParam(description = "Enable or disable the rule", required = false) Boolean enabled
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_WRITE);
+        UserRow user = this.auth.user(context);
         return McpJson.write(this.ruleService.patch(user, ruleId, new AlertRulePatch(name, metric, labels, operator,
                 threshold, recoveryThreshold, windowSeconds, severity, repeatIntervalSeconds, enabled)));
     }

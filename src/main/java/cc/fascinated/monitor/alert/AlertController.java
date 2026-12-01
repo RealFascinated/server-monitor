@@ -6,6 +6,7 @@ import cc.fascinated.monitor.alert.destination.AlertDestinationService;
 import cc.fascinated.monitor.alert.destination.AlertDestinationUpdateRequest;
 import cc.fascinated.monitor.alert.event.AlertEventResponse;
 import cc.fascinated.monitor.alert.event.AlertEventState;
+import cc.fascinated.monitor.alert.engine.AlertSilenceService;
 import cc.fascinated.monitor.alert.event.AlertHistoryService;
 import cc.fascinated.monitor.alert.group.AlertGroupRequest;
 import cc.fascinated.monitor.alert.group.AlertGroupResponse;
@@ -42,17 +43,19 @@ public class AlertController {
     private final AlertHistoryService historyService;
     private final AlertPreviewService previewService;
     private final AlertSeriesService seriesService;
+    private final AlertSilenceService silenceService;
 
     public AlertController(AlertRuleService ruleService, AlertGroupService groupService,
                            AlertDestinationService destinationService,
                            AlertHistoryService historyService, AlertPreviewService previewService,
-                           AlertSeriesService seriesService) {
+                           AlertSeriesService seriesService, AlertSilenceService silenceService) {
         this.ruleService = ruleService;
         this.groupService = groupService;
         this.destinationService = destinationService;
         this.historyService = historyService;
         this.previewService = previewService;
         this.seriesService = seriesService;
+        this.silenceService = silenceService;
     }
 
     /** The user's notification destinations. */
@@ -175,13 +178,13 @@ public class AlertController {
     /** Mutes one firing alert until it recovers. */
     @PostMapping("/events/{id}/silence")
     public void silenceEvent(@AuthenticatedUser UserRow user, @PathVariable long id) {
-        this.historyService.setSilenced(user, id, true);
+        this.silenceService.setSilenced(user, id, true);
     }
 
     /** Unmutes a silenced alert. */
     @DeleteMapping("/events/{id}/silence")
     public void unsilenceEvent(@AuthenticatedUser UserRow user, @PathVariable long id) {
-        this.historyService.setSilenced(user, id, false);
+        this.silenceService.setSilenced(user, id, false);
     }
 
     /** How many alerts are firing for the user, for the UI badge. */

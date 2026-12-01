@@ -9,8 +9,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * The scope a tool needs. {@code McpToolVisibility} uses it to leave tools out of {@code tools/list} for tokens that
- * could not run them. It does not enforce anything: the tool still calls {@link McpAuth#require} with the same scope.
+ * The scope a tool needs. {@code McpScopeEnforcement} refuses calls from tokens without it, and
+ * {@code McpToolVisibility} leaves the tool out of {@code tools/list} for them.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

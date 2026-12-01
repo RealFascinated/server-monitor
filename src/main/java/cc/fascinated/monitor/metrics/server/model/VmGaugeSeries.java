@@ -25,17 +25,23 @@ public interface VmGaugeSeries {
         ctx.gauge(this.metricName(), value);
     }
 
-    /** Writes the sample only when the value is present, leaving a gap for metrics the host did not report. */
-    default void writeNullable(MetricWriteContext ctx, Double value) {
-        if (value != null) {
-            write(ctx, value);
+    /**
+     * Writes the sample only when the value is present, leaving a gap for metrics the host did not report.
+     * Floating point values keep their decimals; every other number is written as an integer.
+     */
+    default void writeValue(MetricWriteContext ctx, @Nullable Number value) {
+        if (value == null) {
+            return;
+        }
+        if (value instanceof Double || value instanceof Float) {
+            write(ctx, value.doubleValue());
+        } else {
+            write(ctx, value.longValue());
         }
     }
 
-    /** Writes the sample only when the value is present, leaving a gap for metrics the host did not report. */
-    default void writeNullable(MetricWriteContext ctx, Long value) {
-        if (value != null) {
-            write(ctx, value);
-        }
+    /** Maps an optional flag to 1 or 0 so booleans can be stored as gauges; null stays null. */
+    static @Nullable Long flag(@Nullable Boolean value) {
+        return value == null ? null : (value ? 1L : 0L);
     }
 }

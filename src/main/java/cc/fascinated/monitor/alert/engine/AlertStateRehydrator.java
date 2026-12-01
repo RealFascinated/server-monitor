@@ -2,7 +2,7 @@ package cc.fascinated.monitor.alert.engine;
 
 import cc.fascinated.monitor.alert.event.AlertEventRow;
 import cc.fascinated.monitor.alert.event.AlertEventService;
-import cc.fascinated.monitor.alert.event.AlertResolveReason;
+import cc.fascinated.monitor.alert.model.AlertResolveReason;
 import cc.fascinated.monitor.alert.rule.AlertRuleRepository;
 import cc.fascinated.monitor.alert.rule.AlertRuleRow;
 import lombok.extern.slf4j.Slf4j;

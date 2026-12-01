@@ -4,16 +4,18 @@ import cc.fascinated.monitor.alert.engine.AlertRuleEngine;
 import cc.fascinated.monitor.alert.model.RuleSpec;
 import cc.fascinated.monitor.alert.model.SeriesKeys;
 import cc.fascinated.monitor.alert.engine.SeriesState;
+import cc.fascinated.monitor.alert.rule.AlertRuleDefinition;
 import cc.fascinated.monitor.alert.rule.AlertRuleValidator;
 import cc.fascinated.monitor.common.validation.RequestValidation;
 import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
 import cc.fascinated.monitor.metrics.server.catalog.VmMetricCatalog;
 import cc.fascinated.monitor.metrics.shared.domain.MetricStepPolicy;
+import cc.fascinated.monitor.metrics.vm.query.SeriesFetcher;
 import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQuery;
 import cc.fascinated.monitor.metrics.vm.query.VmSample;
 import cc.fascinated.monitor.metrics.vm.query.VmTimeSeries;
 import cc.fascinated.monitor.server.ServerService;
-import cc.fascinated.monitor.server.access.ServerPermission;
+import cc.fascinated.monitor.server.access.role.ServerPermission;
 import cc.fascinated.monitor.user.UserRow;
 import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
@@ -50,7 +52,7 @@ public class AlertPreviewService {
     public AlertPreviewResponse preview(UserRow user, AlertPreviewRequest request) {
         RequestValidation.require(this.beanValidator, request);
         this.serverService.requireServer(user, request.serverId(), ServerPermission.VIEW_METRICS);
-        AlertRuleValidator.Definition definition = this.validator.validate(request.metric(), request.labelFilter(),
+        AlertRuleDefinition.Evaluation definition = this.validator.validate(request.metric(), request.labelFilter(),
                 request.operator(), request.threshold(), request.recoveryThreshold(), request.windowSeconds());
         Instant to = Instant.now();
         Instant from = to.minus(Duration.ofHours(request.rangeHours()));

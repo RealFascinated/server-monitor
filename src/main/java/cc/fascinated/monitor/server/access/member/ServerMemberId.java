@@ -1,4 +1,4 @@
-package cc.fascinated.monitor.server.access;
+package cc.fascinated.monitor.server.access.member;
 
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;

@@ -9,6 +9,6 @@ public record AlertDestinationUpdateRequest(
         @Size(min = 1, max = 64, message = "Name must be between 1 and 64 characters")
         String name,
         @Nullable
-        @Size(min = 1, max = 512, message = "Webhook URL must be between 1 and 512 characters")
+        @Size(min = 1, max = 512, message = "Config must be between 1 and 512 characters")
         String config
 ) {}

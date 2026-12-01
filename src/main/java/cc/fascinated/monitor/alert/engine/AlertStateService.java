@@ -2,7 +2,7 @@ package cc.fascinated.monitor.alert.engine;
 
 import cc.fascinated.monitor.alert.event.AlertEventService;
 import static cc.fascinated.monitor.common.util.TransactionUtils.afterCommit;
-import cc.fascinated.monitor.alert.event.AlertResolveReason;
+import cc.fascinated.monitor.alert.model.AlertResolveReason;
 import cc.fascinated.monitor.alert.group.AlertGroupRepository;
 import cc.fascinated.monitor.alert.group.AlertGroupRow;
 import cc.fascinated.monitor.alert.rule.AlertRuleRepository;
@@ -24,15 +24,15 @@ public class AlertStateService {
     private final AlertGroupRepository groupRepository;
     private final AlertEventService eventService;
     private final AlertRuleCache ruleCache;
-    private final AlertEvaluator evaluator;
+    private final AlertSeriesStates states;
 
     public AlertStateService(AlertRuleRepository ruleRepository, AlertGroupRepository groupRepository,
-                             AlertEventService eventService, AlertRuleCache ruleCache, AlertEvaluator evaluator) {
+                             AlertEventService eventService, AlertRuleCache ruleCache, AlertSeriesStates states) {
         this.ruleRepository = ruleRepository;
         this.groupRepository = groupRepository;
         this.eventService = eventService;
         this.ruleCache = ruleCache;
-        this.evaluator = evaluator;
+        this.states = states;
     }
 
     /** A member who loses access to a server leaves the groups that contained it, and their alerts for it close. */
@@ -67,7 +67,7 @@ public class AlertStateService {
     public void ruleChanged(AlertRuleRow rule, boolean resetState) {
         if (resetState) {
             this.eventService.closeOpen(List.of(rule.getId()), AlertResolveReason.RULE_CHANGED);
-            afterCommit(() -> this.evaluator.purgeRules(List.of(rule.getId())));
+            afterCommit(() -> this.states.purgeRules(List.of(rule.getId())));
         }
         this.groupRepository.findById(rule.getGroupId())
                 .ifPresent(group -> invalidateServers(group.getServerIds()));
@@ -83,7 +83,7 @@ public class AlertStateService {
             Collection<Long> ruleIds = this.ruleRepository.findIdsByGroupIds(List.of(group.getId()));
             if (!ruleIds.isEmpty()) {
                 this.eventService.closeOpen(ruleIds, AlertResolveReason.RULE_CHANGED);
-                afterCommit(() -> this.evaluator.purgeRules(ruleIds));
+                afterCommit(() -> this.states.purgeRules(ruleIds));
             }
         }
         invalidateServers(group.getServerIds());
@@ -100,7 +100,7 @@ public class AlertStateService {
                 this.eventService.closeOpenForServer(retiredRuleIds, serverId, AlertResolveReason.RULE_CHANGED);
             }
             List<Long> rules = List.copyOf(retiredRuleIds);
-            afterCommit(() -> servers.forEach(serverId -> this.evaluator.purgeServerRules(rules, serverId)));
+            afterCommit(() -> servers.forEach(serverId -> this.states.purgeServerRules(rules, serverId)));
         }
         invalidateServers(servers);
     }

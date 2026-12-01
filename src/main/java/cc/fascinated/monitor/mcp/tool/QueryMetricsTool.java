@@ -48,7 +48,7 @@ public class QueryMetricsTool {
             @McpToolParam(description = "Seconds between points, at least 15; raised automatically so the range fits in 200 points (default: the smallest that fits)", required = false) Integer stepSeconds,
             @McpToolParam(description = "Also return every sample as [epochSeconds, value] (default false; large)", required = false) Boolean includePoints
     ) {
-        UserRow user = this.auth.require(context, ApiTokenScope.METRICS_READ);
+        UserRow user = this.auth.user(context);
         return McpJson.write(this.queryService.query(user, serverId, metric, labels, from, to, stepSeconds,
                 Boolean.TRUE.equals(includePoints)));
     }

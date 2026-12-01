@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.common.security;
 
+import cc.fascinated.monitor.config.MonitorProperties;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -67,8 +68,11 @@ public class EncryptionService {
         }
     }
 
+    /** Placeholder shipped in the sample config; treated as "not configured". */
+    private static final String UNCONFIGURED_SECRET = "set_me";
+
     private static byte[] parseSecret(String secret) {
-        if (secret == null || secret.isBlank() || "set_me".equals(secret)) {
+        if (secret == null || secret.isBlank() || UNCONFIGURED_SECRET.equals(secret)) {
             throw new IllegalStateException("monitor.encryption-secret must be configured");
         }
 

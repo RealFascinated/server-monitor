@@ -1,7 +1,7 @@
 package cc.fascinated.monitor.alert.rule;
 
 import cc.fascinated.monitor.alert.model.MonitorAlertProperties;
-import cc.fascinated.monitor.common.client.MonitorServerProperties;
+import cc.fascinated.monitor.server.MonitorServerProperties;
 import cc.fascinated.monitor.metrics.config.MonitorMetricsProperties;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;

@@ -1,7 +1,7 @@
 package cc.fascinated.monitor.alert.rule;
 
 import cc.fascinated.monitor.alert.engine.AlertStateService;
-import cc.fascinated.monitor.alert.group.AlertLookups;
+import cc.fascinated.monitor.alert.event.AlertEventService;
 import cc.fascinated.monitor.alert.event.AlertRuleEventStat;
 import cc.fascinated.monitor.alert.group.AlertGroupRepository;
 import cc.fascinated.monitor.alert.group.AlertGroupRow;
@@ -19,7 +19,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /** CRUD and enable/disable for alert rules, keeping alert state in step with each change. */
@@ -30,18 +29,18 @@ public class AlertRuleService {
     private final AlertRuleValidator validator;
     private final AlertStateService stateService;
     private final MonitorAlertProperties properties;
-    private final AlertLookups lookups;
+    private final AlertEventService eventService;
     private final Validator beanValidator;
 
     public AlertRuleService(AlertRuleRepository ruleRepository, AlertGroupRepository groupRepository,
                             AlertRuleValidator validator, AlertStateService stateService,
-                            MonitorAlertProperties properties, AlertLookups lookups, Validator beanValidator) {
+                            MonitorAlertProperties properties, AlertEventService eventService, Validator beanValidator) {
         this.ruleRepository = ruleRepository;
         this.groupRepository = groupRepository;
         this.validator = validator;
         this.stateService = stateService;
         this.properties = properties;
-        this.lookups = lookups;
+        this.eventService = eventService;
         this.beanValidator = beanValidator;
     }
 
@@ -90,20 +89,7 @@ public class AlertRuleService {
     @Transactional
     public AlertRuleResponse patch(UserRow user, long id, AlertRulePatch patch) {
         AlertRuleRow row = require(user, id);
-        Integer repeat = patch.repeatIntervalSeconds() == null ? row.getRepeatIntervalSeconds()
-                : patch.repeatIntervalSeconds() == 0 ? null : patch.repeatIntervalSeconds();
-        AlertRuleRequest request = new AlertRuleRequest(
-                row.getGroupId(),
-                patch.name() != null ? patch.name() : row.getName(),
-                patch.metric() != null ? patch.metric() : row.getMetric(),
-                patch.labelFilter() != null ? patch.labelFilter() : row.getLabelFilter(),
-                patch.operator() != null ? patch.operator() : row.getOperator(),
-                patch.threshold() != null ? patch.threshold() : row.getThreshold(),
-                patch.recoveryThreshold() != null ? patch.recoveryThreshold() : row.getRecoveryThreshold(),
-                patch.windowSeconds() != null ? patch.windowSeconds() : row.getWindowSeconds(),
-                patch.severity() != null ? patch.severity() : row.getSeverity(),
-                repeat,
-                patch.enabled() != null ? patch.enabled() : row.isEnabled());
+        AlertRuleRequest request = AlertRuleRequest.of(row.getGroupId(), row.definition().merge(patch));
         RequestValidation.require(this.beanValidator, request);
         return applyUpdate(row, request);
     }
@@ -112,10 +98,10 @@ public class AlertRuleService {
         if (!Objects.equals(row.getGroupId(), request.groupId())) {
             throw new BadRequestException("An alert cannot move to another group, create a new alert instead");
         }
-        String before = evaluationFingerprint(row);
+        AlertRuleDefinition before = row.definition();
         apply(row, request, row.isEnabled());
         this.ruleRepository.flush();
-        this.stateService.ruleChanged(row, !before.equals(evaluationFingerprint(row)) || !row.isEnabled());
+        this.stateService.ruleChanged(row, before.invalidatesStateOf(row.definition()));
         return toResponse(row);
     }
 
@@ -137,19 +123,7 @@ public class AlertRuleService {
     }
 
     private void apply(AlertRuleRow row, AlertRuleRequest request, boolean enabledWhenUnset) {
-        AlertRuleValidator.Definition definition = this.validator.validate(request.metric(), request.labelFilter(),
-                request.operator(), request.threshold(), request.recoveryThreshold(), request.windowSeconds());
-        String name = request.name() == null || request.name().isBlank() ? null : request.name().trim();
-        row.setName(name);
-        row.setMetric(definition.metric());
-        row.setLabelFilter(definition.labelFilter());
-        row.setOperator(definition.spec().operator());
-        row.setThreshold(definition.spec().threshold());
-        row.setRecoveryThreshold(definition.spec().recoveryThreshold());
-        row.setWindowSeconds(definition.spec().windowSeconds());
-        row.setSeverity(request.severity());
-        row.setRepeatIntervalSeconds(request.repeatIntervalSeconds());
-        row.setEnabled(request.enabled() != null ? request.enabled() : enabledWhenUnset);
+        row.apply(this.validator.normalise(request.toDefinition(enabledWhenUnset)));
     }
 
     private AlertGroupRow requireGroup(UserRow user, long groupId) {
@@ -162,13 +136,6 @@ public class AlertRuleService {
                 .orElseThrow(() -> new NotFoundException("Alert rule not found"));
     }
 
-    /** What decides whether existing alert state is still meaningful; notification-only fields are excluded. */
-    private static String evaluationFingerprint(AlertRuleRow row) {
-        return String.join("|", row.getMetric(), new TreeMap<>(row.getLabelFilter()).toString(),
-                row.getOperator().name(), Double.toString(row.getThreshold()), String.valueOf(row.getRecoveryThreshold()),
-                Integer.toString(row.getWindowSeconds()));
-    }
-
     private AlertRuleResponse toResponse(AlertRuleRow row) {
         return toResponses(List.of(row)).getFirst();
     }
@@ -177,9 +144,10 @@ public class AlertRuleService {
         if (rows.isEmpty()) {
             return List.of();
         }
-        Map<Long, String> groupNames = this.lookups.groupNames(
-                rows.stream().map(AlertRuleRow::getGroupId).collect(Collectors.toSet()));
-        Map<Long, AlertRuleEventStat> stats = this.lookups.ruleStats(rows.stream().map(AlertRuleRow::getId).toList());
+        Map<Long, String> groupNames = this.groupRepository.findAllById(
+                rows.stream().map(AlertRuleRow::getGroupId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(AlertGroupRow::getId, AlertGroupRow::getName));
+        Map<Long, AlertRuleEventStat> stats = this.eventService.ruleStats(rows.stream().map(AlertRuleRow::getId).toList());
         return rows.stream().map(row -> AlertRuleResponse.from(row, groupNames.get(row.getGroupId()),
                 stats.get(row.getId()))).toList();
     }

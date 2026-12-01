@@ -1,25 +1,22 @@
 package cc.fascinated.monitor.alert.event;
 
-import cc.fascinated.monitor.alert.engine.AlertEvaluator;
 import cc.fascinated.monitor.alert.rule.AlertRuleRepository;
 import cc.fascinated.monitor.alert.rule.AlertRuleRow;
-import cc.fascinated.monitor.common.exception.impl.ConflictException;
-import cc.fascinated.monitor.common.exception.impl.NotFoundException;
+import cc.fascinated.monitor.server.domain.ServerRepository;
+import cc.fascinated.monitor.server.domain.ServerRow;
 import cc.fascinated.monitor.common.web.Pagination;
 import cc.fascinated.monitor.user.UserRow;
-import cc.fascinated.monitor.alert.group.AlertLookups;
 import jakarta.persistence.criteria.Subquery;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** The alert log: events for the caller's own rules only. */
@@ -27,15 +24,13 @@ import java.util.stream.Collectors;
 public class AlertHistoryService {
     private final AlertEventRepository eventRepository;
     private final AlertRuleRepository ruleRepository;
-    private final AlertEvaluator evaluator;
-    private final AlertLookups lookups;
+    private final ServerRepository serverRepository;
 
     public AlertHistoryService(AlertEventRepository eventRepository, AlertRuleRepository ruleRepository,
-                               AlertEvaluator evaluator, AlertLookups lookups) {
-        this.evaluator = evaluator;
+                               ServerRepository serverRepository) {
         this.eventRepository = eventRepository;
         this.ruleRepository = ruleRepository;
-        this.lookups = lookups;
+        this.serverRepository = serverRepository;
     }
 
     /** One page of the user's alert events matching the filters. */
@@ -67,8 +62,7 @@ public class AlertHistoryService {
         Specification<AlertEventRow> finalSpec = spec;
         return new Pagination<AlertEventResponse>(count, this.eventRepository.count(finalSpec))
                 .getPage(page, callback -> toResponses(this.eventRepository.findAll(finalSpec,
-                        PageRequest.of(callback.skip() / callback.limit(), callback.limit(),
-                                Sort.by(Sort.Direction.DESC, "startedAt", "id"))).getContent()));
+                        callback.toPageRequest(Sort.by(Sort.Direction.DESC, "startedAt", "id"))).getContent()));
     }
 
     /** How many of the caller's alerts are firing right now (silenced ones excluded), for the sidebar badge. */
@@ -76,42 +70,6 @@ public class AlertHistoryService {
     public long firingCount(UserRow user) {
         return this.eventRepository.count(ownedBy(user.getId()).and((root, query, cb) -> cb.and(
                 cb.isNull(root.get("resolvedAt")), cb.isNull(root.get("silencedAt")))));
-    }
-
-    /**
-     * Mutes a firing alert until its value gets worse than it is now, or lifts the mute. Only open events can
-     * change; unsilencing one that is not silenced does nothing.
-     */
-    @Transactional
-    public void setSilenced(UserRow user, long eventId, boolean silenced) {
-        AlertEventRow event = requireOwnedOpenEvent(user, eventId);
-        if (silenced) {
-            silence(event);
-        } else {
-            this.evaluator.unsilence(event.getRuleId(), event.getServerId(), event.getSeriesKey());
-            this.eventRepository.unsilenceOpenEvent(eventId);
-        }
-    }
-
-    private void silence(AlertEventRow event) {
-        long eventId = event.getId();
-        Double baseline = this.evaluator.silence(event.getRuleId(), event.getServerId(), event.getSeriesKey());
-        double value = baseline != null ? baseline : event.getPeakValue();
-        if (this.eventRepository.silenceOpenEvent(eventId, Instant.now(), value) == 0) {
-            throw new ConflictException("That alert is no longer firing");
-        }
-    }
-
-    private AlertEventRow requireOwnedOpenEvent(UserRow user, long eventId) {
-        AlertEventRow event = this.eventRepository.findById(eventId)
-                .orElseThrow(() -> new NotFoundException("Alert event not found"));
-        this.ruleRepository.findById(event.getRuleId())
-                .filter(rule -> rule.getUserId().equals(user.getId()))
-                .orElseThrow(() -> new NotFoundException("Alert event not found"));
-        if (event.getResolvedAt() != null) {
-            throw new ConflictException("That alert is no longer firing");
-        }
-        return event;
     }
 
     private static Specification<AlertEventRow> ownedBy(long userId) {
@@ -125,9 +83,11 @@ public class AlertHistoryService {
 
     private List<AlertEventResponse> toResponses(List<AlertEventRow> events) {
         Set<Long> ruleIds = events.stream().map(AlertEventRow::getRuleId).collect(Collectors.toSet());
-        Map<Long, AlertRuleRow> rules = this.lookups.rules(ruleIds);
+        Map<Long, AlertRuleRow> rules = this.ruleRepository.findAllById(ruleIds).stream()
+                .collect(Collectors.toMap(AlertRuleRow::getId, Function.identity()));
         Set<Long> serverIds = events.stream().map(AlertEventRow::getServerId).collect(Collectors.toSet());
-        Map<Long, String> serverNames = this.lookups.serverNames(serverIds);
+        Map<Long, String> serverNames = this.serverRepository.findAllById(serverIds).stream()
+                .collect(Collectors.toMap(ServerRow::getId, ServerRow::getServerName));
         return events.stream().map(event -> AlertEventResponse.from(event, rules.get(event.getRuleId()),
                 serverNames.get(event.getServerId()))).toList();
     }

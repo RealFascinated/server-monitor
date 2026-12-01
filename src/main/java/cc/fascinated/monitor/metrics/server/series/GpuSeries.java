@@ -4,39 +4,44 @@ import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
 import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
 import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
 import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
+import cc.fascinated.monitor.metrics.server.model.ExtractedSeries;
 import cc.fascinated.monitor.metrics.server.model.MetricFamily;
 import cc.fascinated.monitor.metrics.server.model.VmMetricDescriptor;
 import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
 import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
-import cc.fascinated.monitor.agent.payload.GpuMetric;
+import cc.fascinated.monitor.server.ingest.payload.GpuMetric;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Function;
+
 /** Utilisation, memory, temperature and power for each GPU the host exposes. */
 @Getter
 @Accessors(fluent = true)
-public enum GpuSeries implements VmMetricFamily {
+public enum GpuSeries implements VmMetricFamily, ExtractedSeries<GpuMetric> {
     USAGE_PERCENT("monitor_gpu_usage_percent",
-            AlertInfo.of("GPU usage", AlertUnit.PERCENT, AlertOperator.MORE_THAN, 95)),
+            AlertInfo.of("GPU usage", AlertUnit.PERCENT, AlertOperator.MORE_THAN, 95), GpuMetric::usagePercent),
     ENCODER_USAGE_PERCENT("monitor_gpu_encoder_usage_percent",
-            AlertInfo.of("GPU encoder usage", AlertUnit.PERCENT, AlertOperator.MORE_THAN, 95)),
+            AlertInfo.of("GPU encoder usage", AlertUnit.PERCENT, AlertOperator.MORE_THAN, 95), GpuMetric::encoderUsagePercent),
     DECODER_USAGE_PERCENT("monitor_gpu_decoder_usage_percent",
-            AlertInfo.of("GPU decoder usage", AlertUnit.PERCENT, AlertOperator.MORE_THAN, 95)),
-    MEMORY_USED_BYTES("monitor_gpu_memory_used_bytes"),
-    MEMORY_TOTAL_BYTES("monitor_gpu_memory_total_bytes"),
+            AlertInfo.of("GPU decoder usage", AlertUnit.PERCENT, AlertOperator.MORE_THAN, 95), GpuMetric::decoderUsagePercent),
+    MEMORY_USED_BYTES("monitor_gpu_memory_used_bytes", GpuMetric::memoryUsedBytes),
+    MEMORY_TOTAL_BYTES("monitor_gpu_memory_total_bytes", GpuMetric::memoryTotalBytes),
     TEMPERATURE_CELSIUS("monitor_gpu_temperature_celsius",
-            AlertInfo.of("GPU temperature", AlertUnit.TEMPERATURE, AlertOperator.MORE_THAN, 85)),
+            AlertInfo.of("GPU temperature", AlertUnit.TEMPERATURE, AlertOperator.MORE_THAN, 85), GpuMetric::temperatureCelsius),
     POWER_WATTS("monitor_gpu_power_watts",
-            AlertInfo.of("GPU power", AlertUnit.WATTS, AlertOperator.MORE_THAN, 300));
+            AlertInfo.of("GPU power", AlertUnit.WATTS, AlertOperator.MORE_THAN, 300), GpuMetric::powerWatts);
 
     private final VmMetricDescriptor descriptor;
+    private final Function<GpuMetric, Number> extractor;
 
-    GpuSeries(String metricName) {
-        this(metricName, null);
+    GpuSeries(String metricName, Function<GpuMetric, Number> extractor) {
+        this(metricName, null, extractor);
     }
 
-    GpuSeries(String metricName, @Nullable AlertInfo alertInfo) {
+    GpuSeries(String metricName, @Nullable AlertInfo alertInfo, Function<GpuMetric, Number> extractor) {
+        this.extractor = extractor;
         this.descriptor = new VmMetricDescriptor(metricName, alertInfo, MetricFamily.GPU, "monitor_gpu_");
     }
 
@@ -46,12 +51,6 @@ public enum GpuSeries implements VmMetricFamily {
         if (gpu.vendor() != null) {
             labeled = labeled.withLabel("vendor", gpu.vendor());
         }
-        USAGE_PERCENT.write(labeled, gpu.usagePercent());
-        ENCODER_USAGE_PERCENT.writeNullable(labeled, gpu.encoderUsagePercent());
-        DECODER_USAGE_PERCENT.writeNullable(labeled, gpu.decoderUsagePercent());
-        MEMORY_USED_BYTES.writeNullable(labeled, gpu.memoryUsedBytes());
-        MEMORY_TOTAL_BYTES.writeNullable(labeled, gpu.memoryTotalBytes());
-        TEMPERATURE_CELSIUS.writeNullable(labeled, gpu.temperatureCelsius());
-        POWER_WATTS.writeNullable(labeled, gpu.powerWatts());
+        ExtractedSeries.writeAll(labeled, values(), gpu);
     }
 }

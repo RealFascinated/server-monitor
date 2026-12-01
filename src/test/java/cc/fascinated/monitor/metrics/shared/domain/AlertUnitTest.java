@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.metrics.shared.domain;
 
+import cc.fascinated.monitor.user.preference.TemperatureUnit;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

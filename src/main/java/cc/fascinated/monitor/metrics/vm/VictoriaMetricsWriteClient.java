@@ -1,6 +1,5 @@
 package cc.fascinated.monitor.metrics.vm;
 
-import cc.fascinated.monitor.common.exception.impl.InternalServerException;
 import cc.fascinated.monitor.metrics.vm.query.Promql;
 import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsProperties;
 import cc.fascinated.monitor.metrics.vm.query.VmCallObserver;
@@ -10,7 +9,6 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 
 /** Writes Prometheus-format batches to VictoriaMetrics and records how each flush went. */
@@ -51,18 +49,7 @@ public class VictoriaMetricsWriteClient {
                 .timeout(this.properties.getWriteTimeout())
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
-        try {
-            HttpResponse<String> response = this.httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new InternalServerException(
-                        "VictoriaMetrics import failed with status %d: %s".formatted(response.statusCode(), response.body())
-                );
-            }
-        } catch (InternalServerException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            throw new InternalServerException("VictoriaMetrics import failed: %s".formatted(ex.getMessage()));
-        }
+        VmHttp.send(this.httpClient, request, "VictoriaMetrics import");
     }
 
     /** Deletes every series stored for one server, used when that server is removed. */
@@ -75,24 +62,13 @@ public class VictoriaMetricsWriteClient {
                 .timeout(this.properties.getWriteTimeout())
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
-        try {
-            HttpResponse<String> response = this.httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new InternalServerException(
-                        "VictoriaMetrics delete_series failed with status %d: %s".formatted(response.statusCode(), response.body())
-                );
-            }
-        } catch (InternalServerException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            throw new InternalServerException("VictoriaMetrics delete_series failed: %s".formatted(ex.getMessage()));
-        }
+        VmHttp.send(this.httpClient, request, "VictoriaMetrics delete_series");
     }
 
     private URI deleteSeriesUri() {
         String url = this.properties.getDeleteSeriesUrl();
-        String authKey = this.properties.getDeleteToken();
-        if (authKey == null || authKey.isEmpty()) {
+        String authKey = this.properties.deleteAuthKey();
+        if (authKey.isEmpty()) {
             return URI.create(url);
         }
         String separator = url.contains("?") ? "&" : "?";

@@ -3,9 +3,10 @@ package cc.fascinated.monitor.server;
 import cc.fascinated.monitor.auth.AuthenticatedUser;
 import cc.fascinated.monitor.common.web.Pagination;
 import cc.fascinated.monitor.server.access.AuthenticatedServer;
+import cc.fascinated.monitor.server.access.ServerAccessService;
 import cc.fascinated.monitor.server.access.ServerAccessListResponse;
-import cc.fascinated.monitor.server.access.ServerInviteCreatedResponse;
-import cc.fascinated.monitor.server.access.ServerMemberInviteRequest;
+import cc.fascinated.monitor.server.access.invite.ServerInviteCreatedResponse;
+import cc.fascinated.monitor.server.access.invite.ServerMemberInviteRequest;
 import cc.fascinated.monitor.server.folder.ServerFolderAssignmentResponse;
 import cc.fascinated.monitor.server.folder.UpdateServerFolderRequest;
 import cc.fascinated.monitor.server.incident.IncidentResponse;
@@ -16,6 +17,8 @@ import cc.fascinated.monitor.server.ingest.IngestServerMetrics;
 import cc.fascinated.monitor.server.ingest.IngestTokenResponse;
 import cc.fascinated.monitor.server.ingest.ServerIngestService;
 import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.server.domain.ServerRepository;
+import cc.fascinated.monitor.server.domain.ServerRow;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -30,10 +33,15 @@ public class ServerController {
 
     private final ServerService serverService;
     private final ServerIngestService serverIngestService;
+    private final ServerAccessService serverAccessService;
+    private final ServerRepository serverRepository;
 
-    public ServerController(ServerService serverService, ServerIngestService serverIngestService) {
+    public ServerController(ServerService serverService, ServerIngestService serverIngestService,
+                            ServerAccessService serverAccessService, ServerRepository serverRepository) {
         this.serverService = serverService;
         this.serverIngestService = serverIngestService;
+        this.serverAccessService = serverAccessService;
+        this.serverRepository = serverRepository;
     }
 
     /** Returns one server the caller can see. */
@@ -107,7 +115,7 @@ public class ServerController {
     /** Members and pending invites of a server. */
     @GetMapping(value = "/{serverId}/members")
     public ServerAccessListResponse listMembers(@AuthenticatedUser UserRow user, @PathVariable long serverId) {
-        return this.serverService.listMembers(user, serverId);
+        return this.serverAccessService.listAccess(user, this.serverRepository.findByIdOrThrow(serverId));
     }
 
     /** Invites a user to the server. */
@@ -117,7 +125,7 @@ public class ServerController {
             @PathVariable long serverId,
             @Valid @RequestBody ServerMemberInviteRequest request
     ) {
-        return this.serverService.inviteMember(user, serverId, request);
+        return this.serverAccessService.inviteUser(user, this.serverRepository.findByIdOrThrow(serverId), request);
     }
 
     /** Removes the caller from the server's members. */
@@ -127,7 +135,7 @@ public class ServerController {
             @AuthenticatedUser UserRow user,
             @PathVariable long serverId
     ) {
-        this.serverService.leaveServer(user, serverId);
+        this.serverAccessService.leaveServer(user, this.serverRepository.findByIdOrThrow(serverId));
     }
 
     /** Removes another member from the server. */
@@ -138,7 +146,7 @@ public class ServerController {
             @PathVariable long serverId,
             @PathVariable long memberUserId
     ) {
-        this.serverService.removeMember(user, serverId, memberUserId);
+        this.serverAccessService.removeMember(user, this.serverRepository.findByIdOrThrow(serverId), memberUserId);
     }
 
     /** Cancels a pending invite. */
@@ -149,7 +157,7 @@ public class ServerController {
             @PathVariable long serverId,
             @PathVariable long inviteId
     ) {
-        this.serverService.revokeInvite(user, serverId, inviteId);
+        this.serverAccessService.revokeInvite(user, this.serverRepository.findByIdOrThrow(serverId), inviteId);
     }
 
     /** Records a heartbeat from the agent, which marks the server online. */

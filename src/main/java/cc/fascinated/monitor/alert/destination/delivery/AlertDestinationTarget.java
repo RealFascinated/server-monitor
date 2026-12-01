@@ -12,10 +12,15 @@ public class AlertDestinationTarget {
     private final URI uri;
     private final Duration timeout;
 
-    public AlertDestinationTarget(HttpClient httpClient, URI uri, Duration timeout) {
+    private AlertDestinationTarget(HttpClient httpClient, URI uri, Duration timeout) {
         this.httpClient = httpClient;
         this.uri = uri;
         this.timeout = timeout;
+    }
+
+    /** A target posting to the webhook address {@code config}. */
+    public static AlertDestinationTarget webhook(String config, HttpClient httpClient, Duration timeout) {
+        return new AlertDestinationTarget(httpClient, URI.create(config), timeout);
     }
 
     /**

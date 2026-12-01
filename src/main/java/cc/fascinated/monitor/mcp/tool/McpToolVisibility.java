@@ -17,12 +17,10 @@ import java.util.Map;
 
 /**
  * Hides tools from {@code tools/list} when the caller's token lacks their scope, so a client only sees what it can
- * use. Calling a hidden tool is still refused by the tool itself.
+ * use. Calling a hidden tool is still refused by {@code McpScopeEnforcement}.
  */
 @Component
 public class McpToolVisibility implements McpStatelessSyncServerCustomizer {
-    private static final String TOOL_PACKAGE = ListMetricsTool.class.getPackageName();
-
     private final McpAuth auth;
     private final Map<String, ApiTokenScope> scopesByTool = new HashMap<>();
 
@@ -31,7 +29,7 @@ public class McpToolVisibility implements McpStatelessSyncServerCustomizer {
         this.auth = auth;
         for (String beanName : beans.getBeanNamesForType(Object.class)) {
             Class<?> type = beans.getType(beanName);
-            if (type == null || !TOOL_PACKAGE.equals(type.getPackageName())) {
+            if (type == null) {
                 continue;
             }
             ReflectionUtils.doWithMethods(type, method -> {

@@ -16,10 +16,10 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Guards the rule that every tool checks its scope first, and that {@code tools/list} agrees with it. For each scope,
+ * Guards the rule that every tool's {@code @RequiresScope} is enforced, and that {@code tools/list} agrees with it. For each scope,
  * a token holding only that scope must see exactly the tools it can call, and every other tool must refuse it even
- * though it is hidden. A new tool that forgets {@code McpAuth.require}, or whose {@code @RequiresScope} disagrees with
- * it, fails here.
+ * though it is hidden. A new tool without {@code @RequiresScope} fails at startup in {@code McpToolVisibility}, and a tool
+ * that is listed but not enforced (or the reverse) fails here.
  */
 class McpToolScopeCoverageTest extends IntegrationTestBase {
     private static final List<String> SCOPES = List.of("servers:read", "metrics:read", "alerts:read", "alerts:write");

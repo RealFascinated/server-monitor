@@ -1,5 +1,6 @@
 package cc.fascinated.monitor.alert.destination;
 
+import cc.fascinated.monitor.alert.model.AlertNotification;
 import cc.fascinated.monitor.alert.destination.delivery.AlertDeliveryException;
 import cc.fascinated.monitor.alert.destination.delivery.AlertDestinationTargets;
 import cc.fascinated.monitor.alert.engine.AlertStateService;
@@ -10,7 +11,7 @@ import cc.fascinated.monitor.common.exception.impl.ConflictException;
 import cc.fascinated.monitor.common.exception.impl.NotFoundException;
 import cc.fascinated.monitor.common.security.EncryptionService;
 import cc.fascinated.monitor.alert.model.MonitorAlertProperties;
-import cc.fascinated.monitor.common.security.MonitorProperties;
+import cc.fascinated.monitor.config.MonitorProperties;
 import cc.fascinated.monitor.user.UserRow;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
