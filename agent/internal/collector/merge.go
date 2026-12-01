@@ -22,4 +22,5 @@ func overlaySlowServerMetrics(dest *ingest.ServerMetrics, src ingest.ServerMetri
 		dest.MemoryAvailable = src.MemoryAvailable
 		dest.MemoryTotal = src.MemoryTotal
 	}
+	dest.PageCacheHitPercent = src.PageCacheHitPercent
 }

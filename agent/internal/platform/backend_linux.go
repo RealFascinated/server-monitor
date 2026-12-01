@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"fascinated.cc/monitor/agent/internal/battery"
+	"fascinated.cc/monitor/agent/internal/cachehit"
 	"fascinated.cc/monitor/agent/internal/connections"
 	"fascinated.cc/monitor/agent/internal/cpu"
 	"fascinated.cc/monitor/agent/internal/disk"
@@ -65,6 +66,10 @@ type linuxBackend struct {
 	// lxc is set when running inside an LXC container, where host-wide
 	// counters (power, clock, interrupts, file handles) don't describe this container.
 	lxc bool
+
+	// ioBefore is the previous /proc/<pid>/io sample behind the page cache hit
+	// rate. Only RefreshSlow touches it, and slow refreshes are serialised.
+	ioBefore map[int]cachehit.Counters
 }
 
 // applyContainerLimits turns off host-level collectors that only report the
@@ -346,6 +351,12 @@ func (b *linuxBackend) RefreshSlow() (SlowUpdate, error) {
 		update.ServerMetrics.ClockErrorMs = clock.ErrorMs
 		update.ServerMetrics.ClockOffsetMs = clock.OffsetMs
 	}
+
+	pageCacheHitStart := time.Now()
+	pageCacheHit, nextIOSample := cachehit.Read(b.ioBefore)
+	b.ioBefore = nextIOSample
+	update.ServerMetrics.PageCacheHitPercent = pageCacheHit
+	profilePhase("slow_page_cache_hit", pageCacheHitStart)
 
 	mounts, err := disk.ListMounts()
 	if err == nil {

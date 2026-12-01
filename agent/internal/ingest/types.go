@@ -131,6 +131,7 @@ type ServerMetrics struct {
 	MemoryCached                int64               `json:"memoryCached"`
 	MemoryDirtyBytes            *int64              `json:"memoryDirtyBytes,omitempty"`
 	MemoryWritebackBytes        *int64              `json:"memoryWritebackBytes,omitempty"`
+	PageCacheHitPercent         *float64            `json:"pageCacheHitPercent,omitempty"`
 	SwapUsed                    int64               `json:"swapUsed"`
 	SwapTotal                   int64               `json:"swapTotal"`
 	ProcessCount                int64               `json:"processCount"`

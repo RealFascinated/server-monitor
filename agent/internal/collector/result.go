@@ -8,7 +8,7 @@ import "fascinated.cc/monitor/agent/internal/ingest"
 //   - Fast (tick): ServerMetrics (rate fields), InterfaceMetrics, DiskMetrics IO rates, ZfsArcMetrics, PsiMetrics,
 //     MdArrayMetrics
 //   - Slow (refreshSlow): ZfsPoolMetrics, DockerContainers, GPUMetrics, TCPConnectionMetrics,
-//     SmartMetrics, TemperatureMetrics, DiskMetrics capacity fields
+//     SmartMetrics, TemperatureMetrics, PageCacheHitPercent, DiskMetrics capacity fields
 //     (used/total/inodes)
 type Result struct {
 	ServerMetrics        ingest.ServerMetrics
