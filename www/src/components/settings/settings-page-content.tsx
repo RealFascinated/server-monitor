@@ -14,7 +14,7 @@ function SettingsPageContent({
   return (
     <div
       className={cn(
-        "flex flex-col gap-6 [&>section+section]:border-t [&>section+section]:border-border/60 [&>section+section]:pt-6",
+        "flex max-w-3xl flex-col gap-8 [&>section]:mb-0",
         className
       )}
     >

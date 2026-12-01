@@ -49,13 +49,7 @@ function ServerIngestTokenSection({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className="text-sm font-medium">Ingest token</p>
-                <p className="text-xs font-bold text-muted-foreground">
-                  Authenticates the Monitor Agent on this host. Rotate when
-                  setting up a new installation or replacing a lost token.
-                </p>
-              </div>
+              <p className="text-sm font-medium">Ingest token</p>
 
               <SimpleTooltip content={SETTINGS_TOOLTIPS.rotateIngestToken}>
                 <Button

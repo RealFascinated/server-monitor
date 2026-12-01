@@ -1,8 +1,6 @@
 package cc.fascinated.monitor.server.ingest;
 
-import cc.fascinated.monitor.config.MonitorIngestProperties;
-import cc.fascinated.monitor.exception.impl.BadRequestException;
-import cc.fascinated.monitor.model.dto.request.server.ingest.IngestBatchRequest;
+import cc.fascinated.monitor.common.exception.impl.BadRequestException;
 import cc.fascinated.monitor.server.ingest.IngestBatchValidator.BatchPlan;
 import cc.fascinated.monitor.support.TestFixtures;
 import org.junit.jupiter.api.Test;
@@ -39,8 +37,9 @@ class IngestBatchValidatorTest {
 
     @Test
     void skipsSamplesOlderThanBackfillWindow() {
-        long tooOld = NOW_S - 6 * 3600 - 5;
-        BatchPlan plan = this.validator.plan(batch(NOW_S, tooOld, NOW_S - 5 * 3600), NOW);
+        long backfillSeconds = this.properties.getMaxBackfill().toSeconds();
+        long tooOld = NOW_S - backfillSeconds - 5;
+        BatchPlan plan = this.validator.plan(batch(NOW_S, tooOld, NOW_S - backfillSeconds + 60), NOW);
 
         assertEquals(1, plan.accepted().size());
         assertEquals(Map.of("too_old", 1), plan.skipped());

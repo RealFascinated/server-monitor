@@ -1,42 +1,39 @@
 package cc.fascinated.monitor.server;
 
-import cc.fascinated.monitor.config.MonitorServerProperties;
-import cc.fascinated.monitor.exception.impl.InternalServerException;
-import cc.fascinated.monitor.exception.impl.NotFoundException;
+import org.springframework.context.ApplicationEventPublisher;
+import cc.fascinated.monitor.server.event.ServerStatusChangedEvent;
+import cc.fascinated.monitor.common.util.TransactionUtils;
+import cc.fascinated.monitor.common.client.InternetConnectivityService;
+import cc.fascinated.monitor.common.exception.impl.NotFoundException;
+import cc.fascinated.monitor.common.util.NumberUtils;
+import cc.fascinated.monitor.common.web.Pagination;
+import cc.fascinated.monitor.common.client.MonitorServerProperties;
 import cc.fascinated.monitor.metrics.server.series.DiskSeries;
 import cc.fascinated.monitor.metrics.server.series.HostSeries;
-import cc.fascinated.monitor.metrics.server.series.VmGaugeSeries;
+import cc.fascinated.monitor.metrics.server.model.VmGaugeSeries;
+import cc.fascinated.monitor.metrics.shared.domain.MetricQueryWindow;
+import cc.fascinated.monitor.metrics.shared.response.ServerMetricsResponse;
 import cc.fascinated.monitor.metrics.vm.VictoriaMetricsWriteClient;
-import cc.fascinated.monitor.model.domain.metric.MetricQueryWindow;
-import cc.fascinated.monitor.model.domain.server.ServerPermission;
-import cc.fascinated.monitor.model.domain.server.ServerRole;
-import cc.fascinated.monitor.model.domain.server.ServerStatus;
-import cc.fascinated.monitor.model.dto.request.server.ServerCreateRequest;
-import cc.fascinated.monitor.model.dto.request.server.ServerMemberInviteRequest;
-import cc.fascinated.monitor.model.dto.request.server.ServerRenameRequest;
-import cc.fascinated.monitor.model.dto.request.server.UpdateServerFolderRequest;
-import cc.fascinated.monitor.model.dto.response.metrics.ServerMetricsResponse;
-import cc.fascinated.monitor.model.dto.response.server.CreatedServerResponse;
-import cc.fascinated.monitor.model.dto.response.server.IncidentResponse;
-import cc.fascinated.monitor.model.dto.response.server.IngestTokenResponse;
-import cc.fascinated.monitor.model.dto.response.server.ServerCpuSnapshot;
-import cc.fascinated.monitor.model.dto.response.server.ServerDiskSnapshot;
-import cc.fascinated.monitor.model.dto.response.server.ServerFolderAssignmentResponse;
-import cc.fascinated.monitor.model.dto.response.server.ServerMemorySnapshot;
-import cc.fascinated.monitor.model.dto.response.server.ServerResponse;
-import cc.fascinated.monitor.model.dto.response.server.ServerStatusResponse;
-import cc.fascinated.monitor.model.dto.response.server.access.ServerAccessListResponse;
-import cc.fascinated.monitor.model.dto.response.server.access.ServerInviteCreatedResponse;
-import cc.fascinated.monitor.model.persistance.ServerRow;
-import cc.fascinated.monitor.model.persistance.UserRow;
-import cc.fascinated.monitor.repository.ServerRepository;
+import cc.fascinated.monitor.metrics.vm.VmMetricsReader;
+import cc.fascinated.monitor.server.access.ServerAccessListResponse;
 import cc.fascinated.monitor.server.access.ServerAccessService;
-import cc.fascinated.monitor.server.metrics.ServerMetricService;
-import cc.fascinated.monitor.service.InternetConnectivityService;
-import cc.fascinated.monitor.util.NumberUtils;
-import cc.fascinated.monitor.util.Pagination;
-import cc.fascinated.monitor.util.ServerUtils;
+import cc.fascinated.monitor.server.access.ServerInviteCreatedResponse;
+import cc.fascinated.monitor.server.access.ServerMemberInviteRequest;
+import cc.fascinated.monitor.server.access.ServerPermission;
+import cc.fascinated.monitor.server.access.ServerRole;
+import cc.fascinated.monitor.server.folder.ServerFolderAssignmentResponse;
+import cc.fascinated.monitor.server.folder.ServerFolderService;
+import cc.fascinated.monitor.server.folder.UpdateServerFolderRequest;
+import cc.fascinated.monitor.server.incident.IncidentResponse;
+import cc.fascinated.monitor.server.incident.IncidentService;
+import cc.fascinated.monitor.server.ingest.IngestTokenResponse;
+import cc.fascinated.monitor.server.ingest.ServerIngestService;
+import cc.fascinated.monitor.server.inventory.ServerCpuSnapshot;
+import cc.fascinated.monitor.server.inventory.ServerDiskSnapshot;
+import cc.fascinated.monitor.server.inventory.ServerMemorySnapshot;
+import cc.fascinated.monitor.user.UserRow;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,45 +41,52 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
+/** Server operations: listing, creating, renaming and deleting servers, access checks and the stale-server sweep. */
 @Service
 @Slf4j
 public class ServerService {
     private final ServerRepository serverRepository;
     private final VictoriaMetricsWriteClient victoriaMetricsWriteClient;
-    private final ServerMetricService serverMetricService;
+    private final VmMetricsReader vmMetricsReader;
     private final ServerAccessService serverAccessService;
     private final MonitorServerProperties serverProperties;
     private final InternetConnectivityService internetConnectivityService;
     private final ServerFolderService serverFolderService;
     private final IncidentService incidentService;
     private final ServerIngestService serverIngestService;
+    private final ApplicationEventPublisher eventPublisher;
     private final Instant startedAt = Instant.now();
 
     public ServerService(ServerRepository serverRepository,
                          VictoriaMetricsWriteClient victoriaMetricsWriteClient,
-                         ServerMetricService serverMetricService,
+                         VmMetricsReader vmMetricsReader,
                          ServerAccessService serverAccessService,
                          MonitorServerProperties serverProperties,
                          InternetConnectivityService internetConnectivityService,
                          ServerFolderService serverFolderService,
                          IncidentService incidentService,
-                         ServerIngestService serverIngestService) {
+                         ServerIngestService serverIngestService,
+                         ApplicationEventPublisher eventPublisher) {
         this.serverRepository = serverRepository;
         this.victoriaMetricsWriteClient = victoriaMetricsWriteClient;
-        this.serverMetricService = serverMetricService;
+        this.vmMetricsReader = vmMetricsReader;
         this.serverAccessService = serverAccessService;
         this.serverProperties = serverProperties;
         this.internetConnectivityService = internetConnectivityService;
         this.serverFolderService = serverFolderService;
         this.incidentService = incidentService;
         this.serverIngestService = serverIngestService;
+        this.eventPublisher = eventPublisher;
     }
 
-    @Scheduled(fixedDelayString = "#{@monitorMetricsProperties.refreshIntervalMs}")
+    /**
+     * Sweeps servers whose heartbeat is too old, marking them offline and opening incidents; it waits out a startup grace period and does nothing when the internet probe fails.
+     */
+    @Scheduled(fixedDelayString = "${monitor.metrics.refresh-interval}")
     @Transactional
     public void markStaleServersOffline() {
         // Heartbeats can't have been recorded while the backend was down, so right after a start every server looks
@@ -115,10 +119,18 @@ public class ServerService {
         log.info("Marked {} server(s) offline (no update since {})", flippedServers.size(), cutoff);
         for (ServerRow server : flippedServers) {
             this.incidentService.openOutage(server.getId(), server.getLastHeartbeat());
+            long serverId = server.getId();
+            // after commit, and only if no heartbeat brought the server back in the meantime
+            TransactionUtils.afterCommit(() -> {
+                if (this.serverRepository.findStatusById(serverId).orElse(null) == ServerStatus.OFFLINE) {
+                    this.eventPublisher.publishEvent(new ServerStatusChangedEvent(serverId, false));
+                }
+            });
         }
         this.serverIngestService.writeServerStatusOffline(flippedServers.stream().map(ServerRow::getId).toList());
     }
 
+    /** Every server the caller can see, in name order. */
     public List<ServerResponse> listServers(UserRow user) {
         List<ServerRow> servers = listAccessibleServers(user);
         if (servers.isEmpty()) {
@@ -131,23 +143,39 @@ public class ServerService {
                 .toList();
     }
 
+    /** The caller's servers whose name contains {@code nameContains} (ignoring case); a blank filter keeps all. */
+    public List<ServerResponse> listServers(UserRow user, @Nullable String nameContains) {
+        List<ServerResponse> servers = listServers(user);
+        if (nameContains == null || nameContains.isBlank()) {
+            return servers;
+        }
+        String needle = nameContains.trim().toLowerCase(Locale.ROOT);
+        return servers.stream()
+                .filter(server -> server.serverName().toLowerCase(Locale.ROOT).contains(needle))
+                .toList();
+    }
+
+    /** One server as the caller sees it. */
     public ServerResponse getServer(UserRow user, long serverId) {
         ServerRow server = requireServer(user, serverId, ServerPermission.VIEW_SERVER);
-        ServerRole role = this.serverAccessService.findRole(server.getId(), user.getId()).orElseThrow();
+        ServerRole role = requireRole(user, server);
         ServerResponseContext context = fetchServerResponseContext(List.of(server), user.getId());
         return toServerResponse(server, role, context);
     }
 
+    /** Status summary of one server, for the UI's status polls. */
     public ServerStatusResponse getServerStatus(UserRow user, long serverId) {
         ServerRow server = requireServer(user, serverId, ServerPermission.VIEW_SERVER);
         return ServerStatusResponse.from(server);
     }
 
+    /** One page of the server's incidents, after checking the caller may view the server. */
     public Pagination.Page<IncidentResponse> listIncidents(UserRow user, long serverId, int page, int count) {
         requireServer(user, serverId, ServerPermission.VIEW_SERVER);
         return this.incidentService.listIncidents(serverId, page, count);
     }
 
+    /** Moves a server into a folder on the caller's behalf. */
     @Transactional
     public ServerFolderAssignmentResponse updateServerFolder(
             UserRow user,
@@ -155,87 +183,80 @@ public class ServerService {
             UpdateServerFolderRequest request
     ) {
         ServerRow server = requireServer(user, serverId, ServerPermission.ASSIGN_FOLDER);
-        String folderName = this.serverFolderService.updateServerFolder(user, server, request);
+        String folderName = this.serverFolderService.updateServerFolder(user, server, request.folderName());
         return new ServerFolderAssignmentResponse(serverId, folderName);
     }
 
+    /** The dashboard metrics for one server over the requested window. */
     public ServerMetricsResponse getServerMetrics(UserRow user, long serverId, MetricQueryWindow window) {
         ServerRow server = requireServer(user, serverId, ServerPermission.VIEW_METRICS);
-        return this.serverMetricService.getServerMetrics(server, window);
+        return this.vmMetricsReader.readDashboard(server.getId(), window);
     }
 
+    /** Members and pending invites of a server. */
     public ServerAccessListResponse listMembers(UserRow user, long serverId) {
-        return this.serverAccessService.listAccess(user, findServerRowById(serverId));
+        return this.serverAccessService.listAccess(user, this.serverRepository.findByIdOrThrow(serverId));
     }
 
+    /** Invites a user to the server. */
     public ServerInviteCreatedResponse inviteMember(UserRow user, long serverId, ServerMemberInviteRequest request) {
-        return this.serverAccessService.inviteUser(user, findServerRowById(serverId), request);
+        return this.serverAccessService.inviteUser(user, this.serverRepository.findByIdOrThrow(serverId), request);
     }
 
+    /** Removes a member from the server. */
     public void removeMember(UserRow user, long serverId, long memberUserId) {
-        this.serverAccessService.removeMember(user, findServerRowById(serverId), memberUserId);
+        this.serverAccessService.removeMember(user, this.serverRepository.findByIdOrThrow(serverId), memberUserId);
     }
 
+    /** Removes the caller from the server. */
     public void leaveServer(UserRow user, long serverId) {
-        this.serverAccessService.leaveServer(user, findServerRowById(serverId));
+        this.serverAccessService.leaveServer(user, this.serverRepository.findByIdOrThrow(serverId));
     }
 
+    /** Revokes a pending invite. */
     public void revokeInvite(UserRow user, long serverId, long inviteId) {
-        this.serverAccessService.revokeInvite(user, findServerRowById(serverId), inviteId);
+        this.serverAccessService.revokeInvite(user, this.serverRepository.findByIdOrThrow(serverId), inviteId);
     }
 
+    /** Creates a server owned by the caller, optionally in a folder, and issues its first ingest token. */
     @Transactional
     public CreatedServerResponse createServer(UserRow user, ServerCreateRequest createRequest) {
-        try {
-            Instant now = Instant.now();
-            ServerRow serverRow = this.serverRepository.save(new ServerRow(createRequest.name(), now));
-            this.serverAccessService.addOwner(serverRow.getId(), user.getId(), now);
-            UUID ingestToken = this.serverIngestService.issueIngestToken(serverRow.getId());
+        Instant now = Instant.now();
+        ServerRow serverRow = this.serverRepository.save(new ServerRow(createRequest.name(), now));
+        this.serverAccessService.addOwner(serverRow.getId(), user.getId(), now);
+        UUID ingestToken = this.serverIngestService.issueIngestToken(serverRow.getId());
 
-            String folderName = createRequest.folderName();
-            if (folderName != null && !folderName.isBlank()) {
-                this.serverFolderService.updateServerFolder(
-                        user,
-                        serverRow,
-                        new UpdateServerFolderRequest(folderName.trim())
-                );
-            }
-
-            return new CreatedServerResponse(
-                    serverRow.getServerName(),
-                    serverRow.getId(),
-                    ingestToken
-            );
-        } catch (Exception ex) {
-            log.error("Failed to create the server \"{}\"", createRequest.name(), ex);
-            throw new InternalServerException("Failed to create the server \"%s\"".formatted(createRequest.name()));
+        String folderName = createRequest.folderName();
+        if (folderName != null && !folderName.isBlank()) {
+            this.serverFolderService.updateServerFolder(user, serverRow, folderName.trim());
         }
+
+        return new CreatedServerResponse(
+                serverRow.getServerName(),
+                serverRow.getId(),
+                ingestToken
+        );
     }
 
-    public ServerRow findServerRowById(long id) {
-        Optional<ServerRow> serverRowOptional = this.serverRepository.findById(id);
-        if (serverRowOptional.isPresent()) {
-            return serverRowOptional.get();
-        }
-        throw new NotFoundException("Server \"%s\" not found".formatted(id));
-    }
-
+    /** Loads a server and checks the caller holds the given permission. */
     public ServerRow requireServer(UserRow user, long serverId, ServerPermission permission) {
-        ServerRow server = findServerRowById(serverId);
+        ServerRow server = this.serverRepository.findByIdOrThrow(serverId);
         this.serverAccessService.requirePermission(user, server, permission);
         return server;
     }
 
+    /** Renames a server and returns it as the caller sees it. */
     @Transactional
     public ServerResponse renameServer(UserRow user, long serverId, ServerRenameRequest request) {
         ServerRow server = requireServer(user, serverId, ServerPermission.RENAME_SERVER);
         server.setServerName(request.name());
         this.serverRepository.save(server);
-        ServerRole role = this.serverAccessService.findRole(server.getId(), user.getId()).orElseThrow();
+        ServerRole role = requireRole(user, server);
         ServerResponseContext context = fetchServerResponseContext(List.of(server), user.getId());
         return toServerResponse(server, role, context);
     }
 
+    /** Deletes a server and its stored series in VictoriaMetrics. */
     @Transactional
     public void deleteServer(UserRow user, long serverId) {
         requireServer(user, serverId, ServerPermission.DELETE_SERVER);
@@ -244,6 +265,7 @@ public class ServerService {
         log.info("Deleted server {} and its VictoriaMetrics series", serverId);
     }
 
+    /** Issues a new ingest token for a server. */
     @Transactional
     public IngestTokenResponse rotateIngestToken(UserRow user, long serverId) {
         requireServer(user, serverId, ServerPermission.ROTATE_INGEST_TOKEN);
@@ -261,6 +283,13 @@ public class ServerService {
         return servers;
     }
 
+    /** The caller's role on a server they just passed a permission check for. */
+    private ServerRole requireRole(UserRow user, ServerRow server) {
+        return this.serverAccessService.findRole(server.getId(), user.getId())
+                .orElseThrow(() -> new NotFoundException(
+                        "No access for user \"%s\" on server \"%s\"".formatted(user.getId(), server.getId())));
+    }
+
     private static final String ROOT_DISK_MOUNT = "/";
     private static final Map<String, String> ROOT_DISK_LABEL = Map.of("disk", ROOT_DISK_MOUNT);
 
@@ -272,7 +301,7 @@ public class ServerService {
                 .toList();
         return new ServerResponseContext(
                 fetchLatestHostMetrics(onlineServerIds),
-                this.serverMetricService.fetchUptimePercent30d(serverIds),
+                this.vmMetricsReader.fetchUptimePercent30d(serverIds),
                 this.serverFolderService.findFolderNamesByServerIds(userId, serverIds)
         );
     }
@@ -313,7 +342,7 @@ public class ServerService {
             return LatestHostMetrics.empty();
         }
         Map<VmGaugeSeries, Map<Long, Double>> latest =
-                this.serverMetricService.fetchLatestMetrics(
+                this.vmMetricsReader.fetchLatestMetrics(
                         List.of(
                                 HostSeries.CPU_USAGE,
                                 HostSeries.CPU_USER_PCT,

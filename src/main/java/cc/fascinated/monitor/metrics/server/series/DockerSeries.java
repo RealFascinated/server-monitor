@@ -1,19 +1,21 @@
 package cc.fascinated.monitor.metrics.server.series;
 
-import cc.fascinated.monitor.metrics.vm.MetricWriteContext;
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
-import cc.fascinated.monitor.metrics.server.catalog.VmMetricFamily;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.DockerContainerMetric;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertSeverity;
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
-import org.jetbrains.annotations.Nullable;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.model.VmMetricDescriptor;
+import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
+import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
+import cc.fascinated.monitor.agent.payload.DockerContainerMetric;
 import lombok.Getter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
 
+/** Resource usage of each Docker container running on a host. */
 @Getter
 @Accessors(fluent = true)
 public enum DockerSeries implements VmMetricFamily {
@@ -26,29 +28,17 @@ public enum DockerSeries implements VmMetricFamily {
     BLOCK_READ_BYTES_PER_SECOND("monitor_container_block_read_bytes_per_second"),
     BLOCK_WRITE_BYTES_PER_SECOND("monitor_container_block_write_bytes_per_second");
 
-    private final String metricName;
-    @Nullable
-    private final AlertInfo alertInfo;
+    private final VmMetricDescriptor descriptor;
 
     DockerSeries(String metricName) {
         this(metricName, null);
     }
 
     DockerSeries(String metricName, @Nullable AlertInfo alertInfo) {
-        this.metricName = metricName;
-        this.alertInfo = alertInfo;
+        this.descriptor = new VmMetricDescriptor(metricName, alertInfo, MetricFamily.DOCKER, "monitor_container_");
     }
 
-    @Override
-    public MetricFamily metricFamily() {
-        return MetricFamily.DOCKER;
-    }
-
-    @Override
-    public String metricPrefix() {
-        return "monitor_container_";
-    }
-
+    /** Writes one container's CPU, memory, network and block I/O gauges under its container label. */
     public static void write(MetricWriteContext ctx, DockerContainerMetric container) {
         MetricWriteContext labeled = ctx.withLabel("container", container.containerName());
         BigDecimal cpuUsage = container.cpuUsage();

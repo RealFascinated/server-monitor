@@ -1,15 +1,16 @@
 package cc.fascinated.monitor.metrics.server.series;
 
-import cc.fascinated.monitor.metrics.vm.MetricWriteContext;
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
-import cc.fascinated.monitor.metrics.server.catalog.VmMetricFamily;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.PsiMetrics;
-import org.jetbrains.annotations.Nullable;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.model.VmMetricDescriptor;
+import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
+import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
+import cc.fascinated.monitor.agent.payload.PsiMetrics;
 import lombok.Getter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Linux Pressure Stall Information: how much of the time tasks were stalled waiting on CPU,
@@ -50,29 +51,17 @@ public enum PsiSeries implements VmMetricFamily {
             AlertInfo.of("I/O full stall pressure", AlertUnit.PERCENT, AlertOperator.MORE_THAN, 25)),
     IO_FULL_TOTAL_MS("monitor_psi_io_full_total_ms");
 
-    private final String metricName;
-    @Nullable
-    private final AlertInfo alertInfo;
+    private final VmMetricDescriptor descriptor;
 
     PsiSeries(String metricName) {
         this(metricName, null);
     }
 
     PsiSeries(String metricName, @Nullable AlertInfo alertInfo) {
-        this.metricName = metricName;
-        this.alertInfo = alertInfo;
+        this.descriptor = new VmMetricDescriptor(metricName, alertInfo, MetricFamily.PSI, "monitor_psi_");
     }
 
-    @Override
-    public MetricFamily metricFamily() {
-        return MetricFamily.PSI;
-    }
-
-    @Override
-    public String metricPrefix() {
-        return "monitor_psi_";
-    }
-
+    /** Writes one pressure-stall sample for both the some and full variants. */
     public static void write(MetricWriteContext ctx, PsiMetrics psi) {
         CPU_SOME_AVG10_PCT.writeNullable(ctx, psi.cpuSomeAvg10Pct());
         CPU_SOME_AVG60_PCT.writeNullable(ctx, psi.cpuSomeAvg60Pct());

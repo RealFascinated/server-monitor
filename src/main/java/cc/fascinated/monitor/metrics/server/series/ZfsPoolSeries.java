@@ -1,17 +1,19 @@
 package cc.fascinated.monitor.metrics.server.series;
 
-import cc.fascinated.monitor.metrics.vm.MetricWriteContext;
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
-import cc.fascinated.monitor.metrics.server.catalog.VmMetricFamily;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.ZfsPoolMetric;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertSeverity;
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
-import org.jetbrains.annotations.Nullable;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.model.VmMetricDescriptor;
+import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
+import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
+import cc.fascinated.monitor.agent.payload.ZfsPoolMetric;
 import lombok.Getter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.Nullable;
 
+/** ZFS pool capacity, fragmentation, scan progress and I/O rates. */
 @Getter
 @Accessors(fluent = true)
 public enum ZfsPoolSeries implements VmMetricFamily {
@@ -30,29 +32,17 @@ public enum ZfsPoolSeries implements VmMetricFamily {
     CHECKSUM_ERRORS("monitor_zfs_pool_checksum_errors",
             AlertInfo.of("ZFS checksum errors", AlertUnit.COUNT, AlertOperator.MORE_THAN, 0));
 
-    private final String metricName;
-    @Nullable
-    private final AlertInfo alertInfo;
+    private final VmMetricDescriptor descriptor;
 
     ZfsPoolSeries(String metricName) {
         this(metricName, null);
     }
 
     ZfsPoolSeries(String metricName, @Nullable AlertInfo alertInfo) {
-        this.metricName = metricName;
-        this.alertInfo = alertInfo;
+        this.descriptor = new VmMetricDescriptor(metricName, alertInfo, MetricFamily.ZFS_POOL, "monitor_zfs_pool_");
     }
 
-    @Override
-    public MetricFamily metricFamily() {
-        return MetricFamily.ZFS_POOL;
-    }
-
-    @Override
-    public String metricPrefix() {
-        return "monitor_zfs_pool_";
-    }
-
+    /** Writes one pool's gauges under its pool, health and scan-state labels. */
     public static void write(MetricWriteContext ctx, ZfsPoolMetric pool) {
         MetricWriteContext labeled = ctx.withLabel("pool", pool.poolName())
                 .withLabel("health", pool.health())

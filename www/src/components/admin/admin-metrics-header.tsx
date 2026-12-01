@@ -83,14 +83,8 @@ function AdminMetricsHeader({
     <>
       <PageHeader
         sticky
-        className="mb-2.5 lg:mb-6"
-        breadcrumb={[
-          { label: "Servers", to: "/" },
-          { label: "Admin Metrics", current: true },
-        ]}
         icon={Gauge}
         title="Admin Metrics"
-        description="Platform-wide metrics for fleet health, ingest, JVM, VictoriaMetrics, and HTTP traffic."
         actions={
           <div className="hidden shrink-0 lg:block">
             <AdminMetricsToolbar {...toolbarProps} />

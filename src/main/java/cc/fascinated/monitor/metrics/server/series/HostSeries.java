@@ -1,18 +1,20 @@
 package cc.fascinated.monitor.metrics.server.series;
 
-import cc.fascinated.monitor.metrics.vm.MetricWriteContext;
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
-import cc.fascinated.monitor.metrics.server.catalog.VmMetricFamily;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.ServerDetails;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.ServerMetrics;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertSeverity;
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
-import org.jetbrains.annotations.Nullable;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.model.VmMetricDescriptor;
+import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
+import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
+import cc.fascinated.monitor.agent.payload.ServerDetails;
+import cc.fascinated.monitor.agent.payload.ServerMetrics;
 import lombok.Getter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.Nullable;
 
+/** Host-wide CPU, memory, load, uptime and filesystem gauges for one server. */
 @Getter
 @Accessors(fluent = true)
 public enum HostSeries implements VmMetricFamily {
@@ -81,29 +83,17 @@ public enum HostSeries implements VmMetricFamily {
     REBOOT_REQUIRED("monitor_host_reboot_required",
             AlertInfo.of("Reboot required", AlertUnit.COUNT, AlertOperator.MORE_THAN, 0));
 
-    private final String metricName;
-    @Nullable
-    private final AlertInfo alertInfo;
+    private final VmMetricDescriptor descriptor;
 
     HostSeries(String metricName) {
         this(metricName, null);
     }
 
     HostSeries(String metricName, @Nullable AlertInfo alertInfo) {
-        this.metricName = metricName;
-        this.alertInfo = alertInfo;
+        this.descriptor = new VmMetricDescriptor(metricName, alertInfo, MetricFamily.HOST, "monitor_host_");
     }
 
-    @Override
-    public MetricFamily metricFamily() {
-        return MetricFamily.HOST;
-    }
-
-    @Override
-    public String metricPrefix() {
-        return "monitor_host_";
-    }
-
+    /** Writes one host sample, deriving memory usage percent from used and total bytes. */
     public static void write(MetricWriteContext ctx, ServerMetrics metrics, ServerDetails details) {
         CPU_USAGE.writeNullable(ctx, metrics.cpuUsage());
         MEM_USAGE.writeNullable(ctx, metrics.memoryUsage());

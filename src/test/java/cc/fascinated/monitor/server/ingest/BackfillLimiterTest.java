@@ -1,7 +1,6 @@
 package cc.fascinated.monitor.server.ingest;
 
-import cc.fascinated.monitor.config.MonitorIngestProperties;
-import cc.fascinated.monitor.exception.impl.TooManyRequestsException;
+import cc.fascinated.monitor.common.exception.impl.TooManyRequestsException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;

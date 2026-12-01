@@ -1,8 +1,9 @@
 package cc.fascinated.monitor.mcp;
 
-import cc.fascinated.monitor.mcp.auth.McpAuth;
 import cc.fascinated.monitor.mcp.auth.McpAuthFilter;
-import cc.fascinated.monitor.service.ApiTokenService;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.user.token.ApiTokenService;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import org.springframework.ai.mcp.server.common.autoconfigure.properties.McpServerStreamableHttpProperties;
@@ -23,6 +24,19 @@ import java.util.Map;
 @Configuration
 public class McpConfig {
 
+    /**
+     * The MCP wire format omits null fields: they only spend a model's context. The bean is declared here rather than
+     * inherited from Spring AI's autoconfiguration so the name this configuration injects is its own.
+     */
+    @Bean(defaultCandidate = false)
+    public JsonMapper mcpServerJsonMapper(@Qualifier("jacksonJsonMapper") JsonMapper applicationJsonMapper) {
+        return applicationJsonMapper.rebuild()
+                .changeDefaultPropertyInclusion(inclusion ->
+                        JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.NON_NULL))
+                .build();
+    }
+
+    /** Builds the stateless MCP transport, carrying the authenticated principal into each tool call. */
     @Bean
     public WebMvcStatelessServerTransport webMvcStatelessServerTransport(
             @Qualifier("mcpServerJsonMapper") JsonMapper jsonMapper,
@@ -38,11 +52,13 @@ public class McpConfig {
                 .build();
     }
 
+    /** Registers the filter that authenticates API tokens on the MCP endpoint. */
     @Bean
     public FilterRegistrationBean<McpAuthFilter> mcpAuthFilter(ApiTokenService apiTokenService,
-                                                               McpServerStreamableHttpProperties properties) {
+                                                               McpServerStreamableHttpProperties properties,
+                                                               @Qualifier("mcpServerJsonMapper") JsonMapper jsonMapper) {
         FilterRegistrationBean<McpAuthFilter> registration = new FilterRegistrationBean<>(
-                new McpAuthFilter(apiTokenService));
+                new McpAuthFilter(apiTokenService, jsonMapper));
         registration.addUrlPatterns(properties.getMcpEndpoint(), properties.getMcpEndpoint() + "/*");
         return registration;
     }

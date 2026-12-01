@@ -1,22 +1,22 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.alert.AlertHistoryService;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.dto.response.alert.AlertEventResponse;
-import cc.fascinated.monitor.model.persistance.UserRow;
-import cc.fascinated.monitor.util.Pagination;
+import cc.fascinated.monitor.alert.event.AlertEventResponse;
+import cc.fascinated.monitor.alert.event.AlertEventState;
+import cc.fascinated.monitor.alert.event.AlertHistoryService;
+import cc.fascinated.monitor.common.web.Pagination;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
+/** MCP tool that pages through alert history. */
 @Component
 public class ListAlertEventsTool {
-    private static final int DEFAULT_COUNT = 20;
-
     private final McpAuth auth;
     private final AlertHistoryService historyService;
 
@@ -25,6 +25,7 @@ public class ListAlertEventsTool {
         this.historyService = historyService;
     }
 
+    /** One page of the user's alert events, optionally filtered. */
     @RequiresScope(ApiTokenScope.ALERTS_READ)
     @McpTool(name = "list_alert_events", description = """
             Alert history, newest first. Each event is one firing of one rule on one server and series (labels, \
@@ -42,10 +43,10 @@ public class ListAlertEventsTool {
             @McpToolParam(description = "Only events of rules in this group, id from list_alert_groups", required = false) Long groupId,
             @McpToolParam(description = "Only events on this server, id from list_servers", required = false) Long serverId,
             @McpToolParam(description = "Page number, starting at 1 (default 1)", required = false) Integer page,
-            @McpToolParam(description = "Items per page, 1-50 (default 20)", required = false) Integer count
+            @McpToolParam(description = "Items per page, 1-" + Pagination.MAX_PAGE_SIZE + " (default " + Pagination.DEFAULT_PAGE_SIZE + ")", required = false) Integer count
     ) {
         UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_READ);
-        return McpJson.write(this.historyService.list(user, page == null ? 1 : page, count == null ? DEFAULT_COUNT : count,
-                ruleId, groupId, serverId, state));
+        return McpJson.write(this.historyService.list(user, page == null ? 1 : page, count == null ? Pagination.DEFAULT_PAGE_SIZE : count,
+                ruleId, groupId, serverId, AlertEventState.parse(state)));
     }
 }

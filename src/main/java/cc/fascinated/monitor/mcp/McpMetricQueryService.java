@@ -1,19 +1,20 @@
 package cc.fascinated.monitor.mcp;
 
-import cc.fascinated.monitor.alert.SeriesKeys;
-import cc.fascinated.monitor.exception.impl.BadRequestException;
+import cc.fascinated.monitor.alert.model.SeriesKeys;
+import cc.fascinated.monitor.alert.preview.SeriesFetcher;
+import cc.fascinated.monitor.common.exception.impl.BadRequestException;
 import cc.fascinated.monitor.mcp.dto.McpMetricQueryResult;
 import cc.fascinated.monitor.mcp.dto.McpMetricSeries;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
 import cc.fascinated.monitor.metrics.server.catalog.VmMetricCatalog;
-import cc.fascinated.monitor.metrics.server.series.VmGaugeSeries;
+import cc.fascinated.monitor.metrics.server.model.VmGaugeSeries;
+import cc.fascinated.monitor.metrics.shared.domain.MetricStepPolicy;
 import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQuery;
-import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQueryClient;
 import cc.fascinated.monitor.metrics.vm.query.VmSample;
 import cc.fascinated.monitor.metrics.vm.query.VmTimeSeries;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.server.ServerPermission;
-import cc.fascinated.monitor.model.persistance.UserRow;
 import cc.fascinated.monitor.server.ServerService;
+import cc.fascinated.monitor.server.access.ServerPermission;
+import cc.fascinated.monitor.user.UserRow;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -21,7 +22,6 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -35,15 +35,14 @@ public class McpMetricQueryService {
     private static final Duration DEFAULT_RANGE = Duration.ofHours(1);
     private static final Duration MAX_RANGE = Duration.ofDays(31);
     private static final int MAX_POINTS = 200;
-    private static final int MIN_STEP_SECONDS = 15;
     private static final int MAX_SERIES = 20;
 
     private final ServerService serverService;
-    private final VictoriaMetricsQueryClient queryClient;
+    private final SeriesFetcher seriesFetcher;
 
-    public McpMetricQueryService(ServerService serverService, VictoriaMetricsQueryClient queryClient) {
+    public McpMetricQueryService(ServerService serverService, SeriesFetcher seriesFetcher) {
         this.serverService = serverService;
-        this.queryClient = queryClient;
+        this.seriesFetcher = seriesFetcher;
     }
 
     /**
@@ -56,9 +55,7 @@ public class McpMetricQueryService {
                                       @Nullable Map<String, String> labels, @Nullable String from, @Nullable String to,
                                       @Nullable Integer stepSeconds, boolean includePoints) {
         this.serverService.requireServer(user, serverId, ServerPermission.VIEW_METRICS);
-        if (!McpMetricCatalogService.isQueryable(metric)) {
-            throw new BadRequestException("Unknown metric \"%s\". Use list_metrics to see valid metric ids".formatted(metric));
-        }
+        McpMetricCatalogService.requireQueryable(metric);
         List<String> allowedKeys = McpMetricCatalogService.labelKeysOf(metric);
         if (labels != null) {
             for (String key : labels.keySet()) {
@@ -77,8 +74,8 @@ public class McpMetricQueryService {
             throw new BadRequestException("The range can be at most %d days".formatted(MAX_RANGE.toDays()));
         }
         long rangeSeconds = Duration.between(start, end).getSeconds();
-        int step = (int) Math.max(Math.max(MIN_STEP_SECONDS, stepSeconds == null ? 0 : stepSeconds),
-                (rangeSeconds + MAX_POINTS - 1) / MAX_POINTS);
+        int step = (int) MetricStepPolicy.stepSeconds(Duration.ofSeconds(rangeSeconds), MAX_POINTS,
+                stepSeconds == null ? 0 : stepSeconds);
         // Anchor the grid on `end` so the last point is the newest sample rather than up to a step stale.
         start = end.minusSeconds(Math.max(1, rangeSeconds / step) * step);
 
@@ -88,11 +85,10 @@ public class McpMetricQueryService {
         if (labels != null) {
             labels.forEach(query::label);
         }
-        List<VmTimeSeries> all = new ArrayList<>(this.queryClient.execute(query.build()).timeSeries());
-        all.sort(Comparator.comparing(series -> SeriesKeys.keyOf(SeriesKeys.seriesLabels(series.labels()))));
+        SeriesFetcher.Result fetched = this.seriesFetcher.fetch(query.build(), MAX_SERIES);
 
         List<McpMetricSeries> result = new ArrayList<>();
-        for (VmTimeSeries series : all.subList(0, Math.min(MAX_SERIES, all.size()))) {
+        for (VmTimeSeries series : fetched.series()) {
             if (!series.samples().isEmpty()) {
                 result.add(summarise(series, includePoints));
             }
@@ -100,7 +96,7 @@ public class McpMetricQueryService {
         VmGaugeSeries alertable = VmMetricCatalog.alertable().get(metric);
         AlertInfo info = alertable == null ? null : alertable.alertInfo();
         return new McpMetricQueryResult(metric, info == null ? null : info.label(), info == null ? null : info.unit(),
-                start.getEpochSecond(), end.getEpochSecond(), step, result, all.size() > MAX_SERIES);
+                start.getEpochSecond(), end.getEpochSecond(), step, result, fetched.truncated());
     }
 
     private static McpMetricSeries summarise(VmTimeSeries series, boolean includePoints) {

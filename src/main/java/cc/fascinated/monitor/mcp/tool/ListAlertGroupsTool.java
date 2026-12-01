@@ -1,19 +1,18 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.alert.AlertGroupService;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.dto.response.alert.AlertGroupResponse;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.alert.group.AlertGroupResponse;
+import cc.fascinated.monitor.alert.group.AlertGroupService;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-
+/** MCP tool that lists alert groups with their servers and destinations. */
 @Component
 public class ListAlertGroupsTool {
     private final McpAuth auth;
@@ -24,6 +23,7 @@ public class ListAlertGroupsTool {
         this.groupService = groupService;
     }
 
+    /** Lists the user's groups, or just one when asked. */
     @RequiresScope(ApiTokenScope.ALERTS_READ)
     @McpTool(name = "list_alert_groups", description = """
             Lists alert groups. Alert groups are account-wide and rules belong to a group, never to a server: a \
@@ -38,9 +38,6 @@ public class ListAlertGroupsTool {
             @McpToolParam(description = "Return only this group (still as a one-element list)", required = false) Long groupId
     ) {
         UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_READ);
-        if (groupId != null) {
-            return McpJson.write(List.of(this.groupService.get(user, groupId)));
-        }
-        return McpJson.write(this.groupService.list(user));
+        return McpJson.write(this.groupService.list(user, groupId));
     }
 }

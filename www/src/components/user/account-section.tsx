@@ -1,11 +1,11 @@
 import type { ReactNode } from "react"
 
+import { SectionHeading } from "@/components/section-heading"
 import { cn } from "@/lib/utils"
 
 type AccountSectionProps = {
   id: string
   title: string
-  description: string
   children: ReactNode
 }
 
@@ -13,23 +13,13 @@ type AccountSectionProps = {
  * A top-level section of the account page. It is the scroll target of the
  * settings nav, so it reserves room for the sticky page header.
  */
-function AccountSection({
-  id,
-  title,
-  description,
-  children,
-}: AccountSectionProps) {
+function AccountSection({ id, title, children }: AccountSectionProps) {
   return (
     <section
       id={id}
-      className="mb-0 flex scroll-mt-[calc(var(--metrics-header-offset,0px)+1.5rem)] flex-col gap-4"
+      className="mb-0 flex scroll-mt-[calc(var(--metrics-header-offset,0px)+1.5rem)] flex-col gap-3"
     >
-      <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">
-          {title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
+      <SectionHeading title={title} />
       {children}
     </section>
   )

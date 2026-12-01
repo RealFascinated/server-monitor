@@ -19,8 +19,12 @@ export function useAlertRules(groupId?: number) {
   return useQuery(alertRulesQueryOptions(groupId))
 }
 
-export function useAlertRule(id: number) {
-  return useQuery(alertRuleQueryOptions(id))
+/** Fetches one rule; stays idle while `id` is undefined (the "new rule" form). */
+export function useAlertRule(id: number | undefined) {
+  return useQuery({
+    ...alertRuleQueryOptions(id ?? 0),
+    enabled: id != null,
+  })
 }
 
 /** Rule counts and firing counts live on the group list too. */

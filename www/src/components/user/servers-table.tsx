@@ -3,7 +3,6 @@ import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { CreateFolderDialog } from "@/components/user/folder-name-dialog"
-import { CreateServerDialog } from "@/components/user/create-server-dialog"
 import { FleetSummaryCards } from "@/components/user/fleet-summary-cards"
 import { FirstServerPrompt } from "@/components/user/first-server-prompt"
 import { ServersFilterBar } from "@/components/user/servers-filter-bar"
@@ -130,7 +129,7 @@ function ServersTable() {
     !isLoading && (folders.length > 0 || serverIds.length > 0)
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="relative w-full min-w-0 sm:max-w-sm sm:flex-1">
           <Search
@@ -146,7 +145,7 @@ function ServersTable() {
             className="pl-9 text-base sm:text-sm"
           />
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 sm:shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
           {showEditMode ? (
             <Button
               type="button"
@@ -158,7 +157,6 @@ function ServersTable() {
             </Button>
           ) : null}
           <CreateFolderDialog />
-          <CreateServerDialog />
         </div>
       </div>
 

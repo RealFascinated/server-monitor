@@ -1,17 +1,18 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.alert.AlertHistoryService;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
+import cc.fascinated.monitor.alert.event.AlertHistoryService;
 import cc.fascinated.monitor.mcp.dto.McpAck;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
+/** MCP tool that silences or unsilences a firing alert. */
 @Component
 public class SetAlertEventSilencedTool {
     private final McpAuth auth;
@@ -22,6 +23,7 @@ public class SetAlertEventSilencedTool {
         this.historyService = historyService;
     }
 
+    /** Sets the silenced flag on one event the token's user owns. */
     @RequiresScope(ApiTokenScope.ALERTS_WRITE)
     @McpTool(name = "set_alert_event_silenced", description = """
             Silences or unsilences a firing alert event, i.e. acknowledges it. A silenced alert sends no \
@@ -35,11 +37,7 @@ public class SetAlertEventSilencedTool {
             @McpToolParam(description = "true to silence, false to unsilence") boolean silenced
     ) {
         UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_WRITE);
-        if (silenced) {
-            this.historyService.silence(user, eventId);
-            return McpJson.write(new McpAck("Alert event %d silenced".formatted(eventId)));
-        }
-        this.historyService.unsilence(user, eventId);
-        return McpJson.write(new McpAck("Alert event %d unsilenced".formatted(eventId)));
+        this.historyService.setSilenced(user, eventId, silenced);
+        return McpJson.write(new McpAck("Alert event %d %s".formatted(eventId, silenced ? "silenced" : "unsilenced")));
     }
 }

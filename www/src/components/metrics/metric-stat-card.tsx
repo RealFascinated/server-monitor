@@ -68,7 +68,7 @@ function MetricStatCard({
   const card = (
     <Card
       className={cn(
-        "min-h-34 gap-0 overflow-hidden py-0 transition-colors",
+        "min-h-0 gap-0 overflow-hidden py-0 transition-colors sm:min-h-34",
         onSelect && "h-full",
         onSelect && "group-hover/stat:bg-card-hover",
         selected && "border-primary ring-1 ring-primary"

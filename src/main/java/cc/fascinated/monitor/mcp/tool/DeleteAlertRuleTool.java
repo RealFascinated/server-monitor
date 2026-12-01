@@ -1,17 +1,18 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.alert.AlertRuleService;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
+import cc.fascinated.monitor.alert.rule.AlertRuleService;
 import cc.fascinated.monitor.mcp.dto.McpAck;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
+/** MCP tool that deletes an alert rule and its history. */
 @Component
 public class DeleteAlertRuleTool {
     private final McpAuth auth;
@@ -22,6 +23,7 @@ public class DeleteAlertRuleTool {
         this.ruleService = ruleService;
     }
 
+    /** Deletes a rule belonging to the token's user. */
     @RequiresScope(ApiTokenScope.ALERTS_WRITE)
     @McpTool(name = "delete_alert_rule", description = """
             Permanently deletes an alert rule together with its whole alert history (its events in \

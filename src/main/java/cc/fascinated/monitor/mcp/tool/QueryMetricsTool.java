@@ -1,12 +1,12 @@
 package cc.fascinated.monitor.mcp.tool;
 
 import cc.fascinated.monitor.mcp.McpMetricQueryService;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
 import cc.fascinated.monitor.mcp.dto.McpMetricQueryResult;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
+/** MCP tool that returns the history of one metric on one server. */
 @Component
 public class QueryMetricsTool {
     private final McpAuth auth;
@@ -24,6 +25,7 @@ public class QueryMetricsTool {
         this.queryService = queryService;
     }
 
+    /** Queries one metric and returns per-series statistics for the requested range. */
     @RequiresScope(ApiTokenScope.METRICS_READ)
     @McpTool(name = "query_metrics", description = """
             History of one metric on one server. Get the metric id, and the label values to filter on, from \

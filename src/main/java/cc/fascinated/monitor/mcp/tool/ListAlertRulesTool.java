@@ -1,19 +1,19 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.alert.AlertRuleService;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.dto.response.alert.AlertRuleResponse;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.alert.rule.AlertRuleFilter;
+import cc.fascinated.monitor.alert.rule.AlertRuleResponse;
+import cc.fascinated.monitor.alert.rule.AlertRuleService;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-
+/** MCP tool that lists alert rules with their current alert counts. */
 @Component
 public class ListAlertRulesTool {
     private final McpAuth auth;
@@ -24,6 +24,7 @@ public class ListAlertRulesTool {
         this.ruleService = ruleService;
     }
 
+    /** Lists the user's rules, filtered by group or narrowed to a single rule. */
     @RequiresScope(ApiTokenScope.ALERTS_READ)
     @McpTool(name = "list_alert_rules", description = """
             Lists the user's alert rules, newest first. Every rule belongs to one alert group and applies to every \
@@ -40,9 +41,6 @@ public class ListAlertRulesTool {
             @McpToolParam(description = "Return only this rule (still as a one-element list); groupId is then ignored", required = false) Long ruleId
     ) {
         UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_READ);
-        if (ruleId != null) {
-            return McpJson.write(List.of(this.ruleService.get(user, ruleId)));
-        }
-        return McpJson.write(this.ruleService.list(user, groupId));
+        return McpJson.write(this.ruleService.list(user, new AlertRuleFilter(groupId, ruleId)));
     }
 }

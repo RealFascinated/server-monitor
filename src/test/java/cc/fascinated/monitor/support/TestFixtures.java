@@ -1,9 +1,20 @@
 package cc.fascinated.monitor.support;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.Instant;
+import java.util.zip.GZIPOutputStream;
 
 public final class TestFixtures {
     private TestFixtures() {}
+
+    public static byte[] gzip(byte[] data) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (GZIPOutputStream gzip = new GZIPOutputStream(out)) {
+            gzip.write(data);
+        }
+        return out.toByteArray();
+    }
 
     public static long[] metricWindow() {
         long to = Instant.now().getEpochSecond();

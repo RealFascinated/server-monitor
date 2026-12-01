@@ -1,12 +1,12 @@
 package cc.fascinated.monitor.mcp.tool;
 
 import cc.fascinated.monitor.mcp.McpMetricCatalogService;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
 import cc.fascinated.monitor.mcp.dto.McpMetricInfo;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+/** MCP tool that lists the metric ids available to queries and alerts. */
 @Component
 public class ListMetricsTool {
     private final McpAuth auth;
@@ -24,6 +25,7 @@ public class ListMetricsTool {
         this.catalog = catalog;
     }
 
+    /** Lists catalogued metrics, optionally only those a server reports, with label values when asked. */
     @RequiresScope(ApiTokenScope.METRICS_READ)
     @McpTool(name = "list_metrics", description = """
             The only metric discovery tool: lists the metric ids that query_metrics accepts and the alert tools use. \

@@ -1,21 +1,21 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
 import cc.fascinated.monitor.mcp.dto.McpServerSummary;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.dto.response.server.ServerResponse;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.server.ServerResponse;
 import cc.fascinated.monitor.server.ServerService;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Locale;
 
+/** MCP tool that lists the servers the token's user can see. */
 @Component
 public class ListServersTool {
     private final McpAuth auth;
@@ -26,6 +26,7 @@ public class ListServersTool {
         this.serverService = serverService;
     }
 
+    /** Lists accessible servers, optionally compact or filtered by name. */
     @RequiresScope(ApiTokenScope.SERVERS_READ)
     @McpTool(name = "list_servers", description = """
             Lists the servers the user can see, sorted by name. Start here: serverId is what every other server, \
@@ -44,13 +45,7 @@ public class ListServersTool {
         UserRow user = this.auth.require(context, ApiTokenScope.SERVERS_READ);
         List<ServerResponse> servers = serverId != null
                 ? List.of(this.serverService.getServer(user, serverId))
-                : this.serverService.listServers(user);
-        if (nameContains != null && !nameContains.isBlank()) {
-            String needle = nameContains.trim().toLowerCase(Locale.ROOT);
-            servers = servers.stream()
-                    .filter(server -> server.serverName().toLowerCase(Locale.ROOT).contains(needle))
-                    .toList();
-        }
+                : this.serverService.listServers(user, nameContains);
         if (Boolean.TRUE.equals(compact)) {
             return McpJson.write(servers.stream().map(McpServerSummary::from).toList());
         }

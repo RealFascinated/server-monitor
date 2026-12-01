@@ -1,16 +1,16 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.alert.AlertRuleService;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.McpMetricCatalogService;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertSeverity;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.dto.request.alert.AlertRuleRequest;
-import cc.fascinated.monitor.model.dto.response.alert.AlertRuleResponse;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.alert.rule.AlertRuleRequest;
+import cc.fascinated.monitor.alert.rule.AlertRuleResponse;
+import cc.fascinated.monitor.alert.rule.AlertRuleService;
+import cc.fascinated.monitor.alert.rule.AlertRuleValidator;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
+/** MCP tool that creates alert rules for the API token's user. */
 @Component
 public class CreateAlertRuleTool {
     private final McpAuth auth;
@@ -28,6 +29,7 @@ public class CreateAlertRuleTool {
         this.ruleService = ruleService;
     }
 
+    /** Creates a rule in a group and returns it as the rule list shows it. */
     @RequiresScope(ApiTokenScope.ALERTS_WRITE)
     @McpTool(name = "create_alert_rule", description = """
             Creates an alert rule in an alert group. Rules belong to a group, never to a server: every server in the \
@@ -45,15 +47,14 @@ public class CreateAlertRuleTool {
             @McpToolParam(description = "MORE_THAN fires when the value goes above the threshold, LESS_THAN when it goes below") AlertOperator operator,
             @McpToolParam(description = "Threshold in the metric's unit") double threshold,
             @McpToolParam(description = "WARNING or CRITICAL; only changes the notification's colour and label") AlertSeverity severity,
-            @McpToolParam(description = "Rule name, at most 100 characters (default: none, shown as the metric's displayName)", required = false) String name,
+            @McpToolParam(description = "Rule name, at most " + AlertRuleRequest.MAX_NAME_LENGTH + " characters (default: none, shown as the metric's displayName)", required = false) String name,
             @McpToolParam(description = "Only series with these label values, e.g. {\"disk\":\"/\"}; at most 5, keys from labelKeys and values from series in list_metrics with serverId (default: every series)", required = false) Map<String, String> labels,
             @McpToolParam(description = "Value the alert must get back past to resolve, so it does not flap: for MORE_THAN at or below threshold, for LESS_THAN at or above it (default: the threshold)", required = false) Double recoveryThreshold,
-            @McpToolParam(description = "Compare the rolling average over this many seconds, i.e. \"sustained for\": 0 = each sample, otherwise 10-86400; the rule cannot fire until a full window of data exists (default 0)", required = false) Integer windowSeconds,
-            @McpToolParam(description = "Re-notify every this many seconds while still firing, 60-2592000 (30 days); omit or 0 to notify only when it fires and resolves", required = false) Integer repeatIntervalSeconds,
+            @McpToolParam(description = "Compare the rolling average over this many seconds, i.e. \"sustained for\": 0 = each sample, otherwise " + AlertRuleValidator.MIN_WINDOW_SECONDS + "-86400; the rule cannot fire until a full window of data exists (default 0)", required = false) Integer windowSeconds,
+            @McpToolParam(description = "Re-notify every this many seconds while still firing, " + AlertRuleRequest.MIN_REPEAT_SECONDS + "-" + AlertRuleRequest.MAX_REPEAT_SECONDS + " (30 days); omit or 0 to notify only when it fires and resolves", required = false) Integer repeatIntervalSeconds,
             @McpToolParam(description = "Start enabled (default true)", required = false) Boolean enabled
     ) {
         UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_WRITE);
-        McpMetricCatalogService.requireAlertable(metric);
         Integer repeat = repeatIntervalSeconds == null || repeatIntervalSeconds == 0 ? null : repeatIntervalSeconds;
         return McpJson.write(this.ruleService.create(user, new AlertRuleRequest(groupId, name, metric, labels, operator, threshold,
                 recoveryThreshold, windowSeconds, severity, repeat, enabled)));

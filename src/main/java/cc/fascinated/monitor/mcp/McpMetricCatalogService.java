@@ -1,21 +1,21 @@
 package cc.fascinated.monitor.mcp;
 
-import cc.fascinated.monitor.exception.impl.BadRequestException;
-import cc.fascinated.monitor.alert.SeriesKeys;
+import cc.fascinated.monitor.alert.model.SeriesKeys;
+import cc.fascinated.monitor.common.exception.impl.BadRequestException;
 import cc.fascinated.monitor.mcp.dto.McpMetricInfo;
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.catalog.QueryableMetrics;
 import cc.fascinated.monitor.metrics.server.catalog.VmMetricCatalog;
-import cc.fascinated.monitor.metrics.server.series.ServerStatusSeries;
-import cc.fascinated.monitor.metrics.server.series.VmGaugeSeries;
-import cc.fascinated.monitor.metrics.vm.MetricSection;
+import cc.fascinated.monitor.metrics.server.model.VmGaugeSeries;
+import cc.fascinated.monitor.metrics.server.model.MetricSection;
 import cc.fascinated.monitor.metrics.vm.query.Promql;
 import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQuery;
 import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQueryClient;
 import cc.fascinated.monitor.metrics.vm.query.VmTimeSeries;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.server.ServerPermission;
-import cc.fascinated.monitor.model.persistance.UserRow;
 import cc.fascinated.monitor.server.ServerService;
+import cc.fascinated.monitor.server.access.ServerPermission;
+import cc.fascinated.monitor.user.UserRow;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.stream.Stream;
 
 /**
  * The metric ids a client can query. This is wider than {@link VmMetricCatalog#alertable()}: every stored gauge is
@@ -35,14 +34,6 @@ import java.util.stream.Stream;
  */
 @Service
 public class McpMetricCatalogService {
-    private static final String HOST_GROUP = "host";
-
-    /** Every gauge a server can report: the metric families plus the up/down status series. */
-    private static final List<String> QUERYABLE = Stream.concat(
-            VmMetricCatalog.allGaugeNames().stream(),
-            Arrays.stream(ServerStatusSeries.values()).map(VmGaugeSeries::metricName)
-    ).toList();
-    private static final Set<String> QUERYABLE_SET = Set.copyOf(QUERYABLE);
 
     private final ServerService serverService;
     private final VictoriaMetricsQueryClient queryClient;
@@ -52,21 +43,17 @@ public class McpMetricCatalogService {
         this.queryClient = queryClient;
     }
 
+    /** True when MCP queries may ask for this metric. */
     public static boolean isQueryable(String metric) {
-        return QUERYABLE_SET.contains(metric);
+        return QueryableMetrics.contains(metric);
     }
 
-    /**
-     * Rejects a metric a rule cannot target with a message that says where to look, since the rule validator's own
-     * "Unknown metric" is written for the dashboard and is wrong for a queryable but non-alertable metric.
-     */
-    public static void requireAlertable(String metric) {
-        if (VmMetricCatalog.alertable().containsKey(metric)) {
-            return;
+    /** Rejects a metric id no server reports, naming the tool that lists the valid ids. */
+    public static void requireQueryable(String metric) {
+        if (!isQueryable(metric)) {
+            throw new BadRequestException("Unknown metric \"%s\". Use list_metrics to see valid metric ids"
+                    .formatted(metric));
         }
-        String problem = isQueryable(metric) ? "\"%s\" can be queried but not alerted on" : "Unknown metric \"%s\"";
-        throw new BadRequestException((problem + ". Use list_metrics and pick a metric with alertable=true")
-                .formatted(metric));
     }
 
     /** Label keys a filter on {@code metric} may use. */
@@ -74,9 +61,10 @@ public class McpMetricCatalogService {
         return VmMetricCatalog.identityLabelsOf(metric);
     }
 
+    /** Dashboard group a metric belongs to, defaulting to host for metrics outside the catalog. */
     public static String groupOf(String metric) {
         MetricFamily family = VmMetricCatalog.familyOf(metric);
-        return family == null ? HOST_GROUP : family.section().jsonKey();
+        return family == null ? MetricSection.HOST.jsonKey() : family.section().jsonKey();
     }
 
     /**
@@ -94,12 +82,7 @@ public class McpMetricCatalogService {
         }
         Set<String> wanted = metrics == null || metrics.isEmpty() ? null : Set.copyOf(metrics);
         if (wanted != null) {
-            for (String metric : wanted) {
-                if (!isQueryable(metric)) {
-                    throw new BadRequestException("Unknown metric \"%s\". Use list_metrics to see valid metric ids"
-                            .formatted(metric));
-                }
-            }
+            wanted.forEach(McpMetricCatalogService::requireQueryable);
         }
         Map<String, Set<Map<String, String>>> reported = null;
         if (serverId != null) {
@@ -107,7 +90,7 @@ public class McpMetricCatalogService {
             reported = reportedSeries(serverId);
         }
         List<McpMetricInfo> result = new ArrayList<>();
-        for (String metric : QUERYABLE) {
+        for (String metric : QueryableMetrics.names()) {
             if (group != null && !group.equals(groupOf(metric))) {
                 continue;
             }
@@ -141,7 +124,7 @@ public class McpMetricCatalogService {
 
     /** Metric name to the identity-label sets a server reports right now, in one VictoriaMetrics query. */
     private Map<String, Set<Map<String, String>>> reportedSeries(long serverId) {
-        String selector = Promql.vectorSelectorRegex(QUERYABLE, Map.of("server_id", Long.toString(serverId)));
+        String selector = Promql.vectorSelectorRegex(QueryableMetrics.names(), Map.of("server_id", Long.toString(serverId)));
         List<VmTimeSeries> series = this.queryClient.execute(VictoriaMetricsQuery.builder().query(selector).build())
                 .timeSeries();
         Map<String, Set<Map<String, String>>> byMetric = new TreeMap<>();
@@ -150,14 +133,8 @@ public class McpMetricCatalogService {
             if (metric == null) {
                 continue;
             }
-            Map<String, String> labels = SeriesKeys.seriesLabels(entry.labels());
-            Map<String, String> identity = new TreeMap<>();
-            for (String key : labelKeysOf(metric)) {
-                if (labels.containsKey(key)) {
-                    identity.put(key, labels.get(key));
-                }
-            }
-            byMetric.computeIfAbsent(metric, ignored -> new LinkedHashSet<>()).add(identity);
+            byMetric.computeIfAbsent(metric, ignored -> new LinkedHashSet<>())
+                    .add(SeriesKeys.identityLabels(metric, entry.labels()));
         }
         return byMetric;
     }

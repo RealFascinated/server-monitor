@@ -1,22 +1,25 @@
 package cc.fascinated.monitor.metrics.platform;
 
+import cc.fascinated.monitor.common.util.CaseUtils;
 import cc.fascinated.monitor.metrics.platform.catalog.PlatformMetricFamily;
 import cc.fascinated.monitor.metrics.platform.catalog.PlatformSection;
+import cc.fascinated.monitor.metrics.shared.domain.MetricQueryWindow;
+import cc.fascinated.monitor.metrics.shared.response.LabeledSeries;
+import cc.fascinated.monitor.metrics.vm.assembler.MetricTimeGrid;
 import cc.fascinated.monitor.metrics.vm.assembler.TimeSeriesAssembly;
-import cc.fascinated.monitor.metrics.vm.MetricTimeGrid;
 import cc.fascinated.monitor.metrics.vm.query.Promql;
 import cc.fascinated.monitor.metrics.vm.query.VmTimeSeries;
-import cc.fascinated.monitor.model.domain.metric.MetricQueryWindow;
-import cc.fascinated.monitor.model.dto.response.metrics.LabeledSeries;
 import lombok.experimental.UtilityClass;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/** Shapes the platform's queried series into the sections of the admin metrics response. */
 @UtilityClass
 public class PlatformMetricsAssembler {
 
+    /** Assembles every section that has data, keyed by the name it is serialised under. */
     public static Map<String, Object> assembleSections(MetricQueryWindow window,
                                                        Map<PlatformMetricFamily, List<VmTimeSeries>> seriesByFamily) {
         MetricTimeGrid grid = MetricTimeGrid.from(window);
@@ -41,8 +44,6 @@ public class PlatformMetricsAssembler {
             List<VmTimeSeries> series = seriesByFamily.getOrDefault(family, List.of());
             if (family.labeled()) {
                 ingestLabeled(grid, labeled, family, series);
-            } else if (family.histogram()) {
-                ingestHistogramAverage(grid, scalars, family, series);
             } else {
                 ingestScalars(grid, scalars, family, series);
             }
@@ -103,24 +104,16 @@ public class PlatformMetricsAssembler {
         scalars.put(fieldName(family), grid.align(series.getFirst()));
     }
 
-    private static void ingestHistogramAverage(MetricTimeGrid grid, Map<String, List<Double>> scalars,
-                                             PlatformMetricFamily family, List<VmTimeSeries> series) {
-        if (series.isEmpty()) {
-            return;
-        }
-        scalars.put(fieldName(family), grid.align(series.getFirst()));
-    }
-
     private static void ingestLabeled(MetricTimeGrid grid, Map<String, LabeledSeries> labeled,
                                       PlatformMetricFamily family, List<VmTimeSeries> series) {
         String[] labelNames = family.labelNames();
         String fieldName = fieldName(family);
         for (VmTimeSeries entry : series) {
-            TimeSeriesAssembly.ingestLabeled(grid, labeled, entry, fieldName, labelNames, labelNames, false);
+            TimeSeriesAssembly.ingestLabeled(grid, labeled, entry, fieldName, labelNames, labelNames);
         }
     }
 
     private static String fieldName(PlatformMetricFamily family) {
-        return Promql.toCamelCase(family.metricName().substring("monitor_platform_".length()));
+        return CaseUtils.toCamelCase(family.metricName().substring(PlatformMetricFamily.metricPrefix().length()));
     }
 }

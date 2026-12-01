@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { ServerAccessView } from "@/components/server/server-access-view"
 import { ServerIngestTokenSection } from "@/components/server/server-ingest-token-section"
 import { SettingsPageContent } from "@/components/settings/settings-page-content"
-import { SettingsSectionHeader } from "@/components/settings/settings-section-header"
+import { SectionHeading } from "@/components/section-heading"
 import { DeleteServerButton } from "@/components/user/delete-server-button"
 import { LeaveServerButton } from "@/components/user/leave-server-button"
 import { RenameServerForm } from "@/components/user/rename-server-form"
@@ -44,10 +44,7 @@ function ServerSettingsView({
     <SettingsPageContent>
       {canRename ? (
         <section className="flex flex-col gap-3">
-          <SettingsSectionHeader
-            title="General"
-            description="Display name shown across the servers list and server pages."
-          />
+          <SectionHeading title="General" />
           <RenameServerForm
             serverId={serverId}
             currentName={server.serverName}
@@ -57,10 +54,7 @@ function ServerSettingsView({
 
       {canRotateIngestToken ? (
         <section className="flex flex-col gap-3">
-          <SettingsSectionHeader
-            title="Monitor Agent"
-            description="Connection status, ingest token, and install instructions."
-          />
+          <SectionHeading title="Monitor Agent" />
           <ServerIngestTokenSection
             serverId={serverId}
             status={server.status}
@@ -72,10 +66,7 @@ function ServerSettingsView({
 
       {canListMembers && access ? (
         <section className="flex flex-col gap-3">
-          <SettingsSectionHeader
-            title="Access"
-            description="Manage who can view this server's metrics."
-          />
+          <SectionHeading title="Access" />
           <ServerAccessView
             serverId={serverId}
             access={access}
@@ -86,10 +77,7 @@ function ServerSettingsView({
 
       {canDelete ? (
         <section className="flex flex-col gap-3">
-          <SettingsSectionHeader
-            title="Danger zone"
-            description="Permanently delete this server and all stored metrics."
-          />
+          <SectionHeading title="Danger zone" />
           <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground">
               This action cannot be undone.
@@ -108,10 +96,7 @@ function ServerSettingsView({
 
       {canLeave ? (
         <section className="flex flex-col gap-3">
-          <SettingsSectionHeader
-            title="Leave server"
-            description="Remove your viewer access to this server."
-          />
+          <SectionHeading title="Leave server" />
           <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground">
               You can rejoin if the owner sends a new invite.

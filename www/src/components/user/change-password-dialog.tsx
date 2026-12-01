@@ -20,12 +20,7 @@ function ChangePasswordDialog() {
   return (
     <AccountCard>
       <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="text-sm font-semibold text-foreground">Password</h3>
-          <p className="text-xs text-muted-foreground">
-            Choose a strong password you do not use elsewhere.
-          </p>
-        </div>
+        <h3 className="text-sm font-semibold text-foreground">Password</h3>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button type="button" variant="outline" size="sm">

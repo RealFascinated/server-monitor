@@ -132,6 +132,37 @@ function EventActions({ event }: { event: AlertEvent }) {
   )
 }
 
+/** Stacked layout of one event for screens too narrow for the table. */
+function AlertEventCard({ event }: { event: AlertEvent }) {
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <EventName event={event} />
+        <EventStatus event={event} />
+      </div>
+      {event.serverName ? (
+        <Link
+          to="/servers/$serverId"
+          params={{ serverId: String(event.serverId) }}
+          className="py-1 text-muted-foreground transition-colors hover:text-brand"
+        >
+          {event.serverName}
+        </Link>
+      ) : null}
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>
+            Peak <EventPeak event={event} />
+          </span>
+          <TimestampCell iso={event.startedAt} />
+          <span>{formatDurationSeconds(eventDurationSeconds(event))}</span>
+        </div>
+        <EventActions event={event} />
+      </div>
+    </li>
+  )
+}
+
 function AlertEventsTable({ events }: { events: AlertEvent[] }) {
   const columns = useMemo<ColumnDef<AlertEvent>[]>(
     () => [
@@ -198,7 +229,18 @@ function AlertEventsTable({ events }: { events: AlertEvent[] }) {
     getCoreRowModel: getCoreRowModel(),
   })
 
-  return <DataTable table={table} />
+  return (
+    <>
+      <ul className="flex flex-col gap-2 md:hidden">
+        {events.map((event) => (
+          <AlertEventCard key={event.id} event={event} />
+        ))}
+      </ul>
+      <div className="hidden md:block">
+        <DataTable table={table} />
+      </div>
+    </>
+  )
 }
 
 export { AlertEventsTable }

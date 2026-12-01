@@ -1,18 +1,19 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.alert.AlertDestinationService;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.dto.response.alert.AlertDestinationResponse;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.alert.destination.AlertDestinationResponse;
+import cc.fascinated.monitor.alert.destination.AlertDestinationService;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+/** MCP tool that lists where alerts are delivered. */
 @Component
 public class ListAlertDestinationsTool {
     private final McpAuth auth;
@@ -23,6 +24,7 @@ public class ListAlertDestinationsTool {
         this.destinationService = destinationService;
     }
 
+    /** Lists the user's destinations with their targets masked. */
     @RequiresScope(ApiTokenScope.ALERTS_READ)
     @McpTool(name = "list_alert_destinations", description = """
             Lists where alerts are delivered: id, name, type (DISCORD_WEBHOOK), maskedUrl (the secret part is \

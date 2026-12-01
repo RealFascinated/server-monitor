@@ -16,5 +16,7 @@ monitor:
     require-https: false
     coalesce-window: 200ms
     max-delivery-attempts: 2
+    base-backoff: 50ms
+    max-retry-delay: 200ms
     state-ttl: 10m
     cache-ttl: 5m

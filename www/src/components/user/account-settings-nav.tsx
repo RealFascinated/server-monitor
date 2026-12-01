@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react"
 
+import {
+  pageTabActiveClassName,
+  pageTabClassName,
+} from "@/components/page-tabs"
 import { cn } from "@/lib/utils"
 
 const ACCOUNT_SECTIONS = [
@@ -54,7 +58,7 @@ function AccountSettingsNav() {
   return (
     <nav
       aria-label="Account sections"
-      className="sticky top-[var(--metrics-header-offset,0px)] z-10 -mx-4 flex gap-1 overflow-x-auto border-b border-border bg-background px-4 py-2 sm:-mx-6 sm:px-6 lg:top-[calc(var(--metrics-header-offset,0px)+1.5rem)] lg:mx-0 lg:flex-col lg:self-start lg:overflow-visible lg:border-b-0 lg:bg-transparent lg:px-0 lg:py-0"
+      className="sticky top-[var(--metrics-header-offset,0px)] z-10 -mx-4 flex overflow-x-auto border-b border-border bg-background px-4 sm:-mx-6 sm:px-6 lg:top-[calc(var(--metrics-header-offset,0px)+1.5rem)] lg:mx-0 lg:flex-col lg:gap-1 lg:self-start lg:overflow-visible lg:border-b-0 lg:bg-transparent lg:px-0"
     >
       {ACCOUNT_SECTIONS.map((section) => (
         <button
@@ -63,10 +67,11 @@ function AccountSettingsNav() {
           onClick={() => handleSelect(section.id)}
           aria-current={activeId === section.id ? "true" : undefined}
           className={cn(
-            "shrink-0 rounded-md px-3 py-1.5 text-left text-sm font-medium whitespace-nowrap transition-colors",
+            pageTabClassName,
+            "flex-none lg:justify-start lg:rounded-md lg:border-b-0 lg:py-1.5 lg:text-left",
             activeId === section.id
-              ? "bg-muted text-foreground"
-              : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+              ? [pageTabActiveClassName, "lg:bg-muted"]
+              : "lg:hover:bg-muted/50"
           )}
         >
           {section.label}

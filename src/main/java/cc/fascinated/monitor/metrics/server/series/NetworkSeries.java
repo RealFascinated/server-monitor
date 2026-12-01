@@ -1,16 +1,18 @@
 package cc.fascinated.monitor.metrics.server.series;
 
-import cc.fascinated.monitor.metrics.vm.MetricWriteContext;
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
-import cc.fascinated.monitor.metrics.server.catalog.VmMetricFamily;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.InterfaceMetrics;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.model.VmMetricDescriptor;
+import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
+import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
+import cc.fascinated.monitor.agent.payload.InterfaceMetrics;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.jetbrains.annotations.Nullable;
 
+/** Per-interface network throughput, packet, error and drop rates. */
 @Getter
 @Accessors(fluent = true)
 public enum NetworkSeries implements VmMetricFamily {
@@ -29,29 +31,17 @@ public enum NetworkSeries implements VmMetricFamily {
     TX_DROPS_PER_SECOND("monitor_net_tx_drops_per_second",
             AlertInfo.of("Network transmit drops", AlertUnit.COUNT, AlertOperator.MORE_THAN, 0));
 
-    private final String metricName;
-    @Nullable
-    private final AlertInfo alertInfo;
+    private final VmMetricDescriptor descriptor;
 
     NetworkSeries(String metricName) {
         this(metricName, null);
     }
 
     NetworkSeries(String metricName, @Nullable AlertInfo alertInfo) {
-        this.metricName = metricName;
-        this.alertInfo = alertInfo;
+        this.descriptor = new VmMetricDescriptor(metricName, alertInfo, MetricFamily.NETWORK, "monitor_net_");
     }
 
-    @Override
-    public MetricFamily metricFamily() {
-        return MetricFamily.NETWORK;
-    }
-
-    @Override
-    public String metricPrefix() {
-        return "monitor_net_";
-    }
-
+    /** Writes one interface's rate gauges under its interface label. */
     public static void write(MetricWriteContext ctx, InterfaceMetrics iface) {
         MetricWriteContext labeled = ctx.withLabel("interface", iface.interfaceName());
         RX_BPS.writeNullable(labeled, iface.rxBytesPerSecond());

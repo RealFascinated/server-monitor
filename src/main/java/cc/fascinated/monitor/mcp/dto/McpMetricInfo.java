@@ -1,7 +1,7 @@
 package cc.fascinated.monitor.mcp.dto;
 
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;

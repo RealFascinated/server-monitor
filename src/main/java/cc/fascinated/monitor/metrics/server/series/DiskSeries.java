@@ -1,17 +1,19 @@
 package cc.fascinated.monitor.metrics.server.series;
 
-import cc.fascinated.monitor.metrics.vm.MetricWriteContext;
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
-import cc.fascinated.monitor.metrics.server.catalog.VmMetricFamily;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.DiskMetric;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertSeverity;
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
-import org.jetbrains.annotations.Nullable;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.model.VmMetricDescriptor;
+import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
+import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
+import cc.fascinated.monitor.agent.payload.DiskMetric;
 import lombok.Getter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.Nullable;
 
+/** Disk capacity, usage and I/O gauges, one set per mount point. */
 @Getter
 @Accessors(fluent = true)
 public enum DiskSeries implements VmMetricFamily {
@@ -34,29 +36,17 @@ public enum DiskSeries implements VmMetricFamily {
     WRITE_LATENCY_MS("monitor_disk_write_latency_ms",
             AlertInfo.of("Disk write latency", AlertUnit.MILLISECONDS, AlertOperator.MORE_THAN, 100));
 
-    private final String metricName;
-    @Nullable
-    private final AlertInfo alertInfo;
+    private final VmMetricDescriptor descriptor;
 
     DiskSeries(String metricName) {
         this(metricName, null);
     }
 
     DiskSeries(String metricName, @Nullable AlertInfo alertInfo) {
-        this.metricName = metricName;
-        this.alertInfo = alertInfo;
+        this.descriptor = new VmMetricDescriptor(metricName, alertInfo, MetricFamily.DISK, "monitor_disk_");
     }
 
-    @Override
-    public MetricFamily metricFamily() {
-        return MetricFamily.DISK;
-    }
-
-    @Override
-    public String metricPrefix() {
-        return "monitor_disk_";
-    }
-
+    /** Writes one disk's capacity, derived usage ratio and I/O gauges under its disk label. */
     public static void write(MetricWriteContext ctx, DiskMetric disk) {
         MetricWriteContext labeled = ctx.withLabel("disk", disk.diskName());
         USED_BYTES.writeNullable(labeled, disk.usedBytes());

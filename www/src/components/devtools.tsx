@@ -6,6 +6,9 @@ export function Devtools() {
     <TanStackDevtools
       config={{
         position: "bottom-right",
+        // Only show the trigger on hover so it never covers page content on touch screens.
+        hideUntilHover: true,
+        triggerMode: "fixed",
       }}
       plugins={[
         {

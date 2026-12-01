@@ -1,23 +1,20 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.alert.AlertGroupService;
-import cc.fascinated.monitor.exception.impl.BadRequestException;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.dto.request.alert.AlertGroupUpdateRequest;
-import cc.fascinated.monitor.model.dto.response.alert.AlertGroupResponse;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.alert.group.AlertGroupService;
+import cc.fascinated.monitor.common.exception.impl.BadRequestException;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
+/** MCP tool that replaces which servers an alert group covers. */
 @Component
 public class SetAlertGroupServersTool {
     private final McpAuth auth;
@@ -28,6 +25,7 @@ public class SetAlertGroupServersTool {
         this.groupService = groupService;
     }
 
+    /** Sets the group's servers and closes the alerts of servers that were removed. */
     @RequiresScope(ApiTokenScope.ALERTS_WRITE)
     @McpTool(name = "set_alert_group_servers", description = """
             Adds and/or removes servers from an alert group. Servers in the group are checked against all of its \
@@ -48,15 +46,7 @@ public class SetAlertGroupServersTool {
         if (add != null && remove != null && add.stream().anyMatch(remove::contains)) {
             throw new BadRequestException("A server cannot be in both add and remove");
         }
-        Set<Long> serverIds = new LinkedHashSet<>();
-        this.groupService.get(user, groupId).servers().forEach(server -> serverIds.add(server.id()));
-        if (add != null) {
-            serverIds.addAll(add);
-        }
-        if (remove != null) {
-            serverIds.removeAll(remove);
-        }
-        return McpJson.write(this.groupService.update(user, groupId,
-                new AlertGroupUpdateRequest(null, null, null, null, List.copyOf(serverIds))));
+        return McpJson.write(this.groupService.changeServers(user, groupId,
+                add == null ? List.of() : add, remove == null ? List.of() : remove));
     }
 }

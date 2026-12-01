@@ -8,9 +8,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+/** Raw response of a VictoriaMetrics /api/v1/query call. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record VmQueryResponse(String status, VmQueryData data, String error) {
 
+    /** Flattens the result entries into series with parsed samples, empty when there was no data. */
     public List<VmTimeSeries> timeSeries() {
         if (this.data == null || this.data.result() == null) {
             return List.of();
@@ -46,14 +48,6 @@ public record VmQueryResponse(String status, VmQueryData data, String error) {
             double value = Double.parseDouble(String.valueOf(list.get(1)));
             return new VmSample(timestamp, value);
         }
-        if (row instanceof Object[] array) {
-            if (array.length < 2) {
-                throw new IllegalArgumentException("Expected [timestamp, value] sample pair");
-            }
-            Instant timestamp = Instant.ofEpochSecond(toLong(array[0]));
-            double value = Double.parseDouble(String.valueOf(array[1]));
-            return new VmSample(timestamp, value);
-        }
         throw new IllegalArgumentException("Unexpected sample row type: " + row.getClass());
     }
 
@@ -64,9 +58,11 @@ public record VmQueryResponse(String status, VmQueryData data, String error) {
         return Long.parseLong(String.valueOf(timestamp));
     }
 
+    /** Payload of a query response: its result type and the result entries. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record VmQueryData(String resultType, List<VmQueryResult> result) {}
 
+    /** One result entry: its labels and either a range of values or a single value. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record VmQueryResult(Map<String, String> metric, List<?> values, List<?> value) {}
 }

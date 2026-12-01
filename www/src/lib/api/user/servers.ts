@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/auth/api"
+import type { ServerPermissionName } from "@/lib/api/user/permissions"
 
 export type ServerStatus = "ONLINE" | "OFFLINE" | "PENDING"
 
@@ -43,7 +44,7 @@ export type ServerResponse = {
   createdAt: string
   lastHeartbeat: string | null
   role: ServerRole
-  permissions: number
+  permissions: ServerPermissionName[]
   folderName: string | null
   inventory: ServerInventory | null
   cpu: ServerCpuSnapshot | null

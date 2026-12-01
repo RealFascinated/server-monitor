@@ -1,17 +1,19 @@
 package cc.fascinated.monitor.metrics.server.series;
 
-import cc.fascinated.monitor.metrics.vm.MetricWriteContext;
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
-import cc.fascinated.monitor.metrics.server.catalog.VmMetricFamily;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.GpuMetric;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertSeverity;
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
-import org.jetbrains.annotations.Nullable;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.model.VmMetricDescriptor;
+import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
+import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
+import cc.fascinated.monitor.agent.payload.GpuMetric;
 import lombok.Getter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.Nullable;
 
+/** Utilisation, memory, temperature and power for each GPU the host exposes. */
 @Getter
 @Accessors(fluent = true)
 public enum GpuSeries implements VmMetricFamily {
@@ -28,29 +30,17 @@ public enum GpuSeries implements VmMetricFamily {
     POWER_WATTS("monitor_gpu_power_watts",
             AlertInfo.of("GPU power", AlertUnit.WATTS, AlertOperator.MORE_THAN, 300));
 
-    private final String metricName;
-    @Nullable
-    private final AlertInfo alertInfo;
+    private final VmMetricDescriptor descriptor;
 
     GpuSeries(String metricName) {
         this(metricName, null);
     }
 
     GpuSeries(String metricName, @Nullable AlertInfo alertInfo) {
-        this.metricName = metricName;
-        this.alertInfo = alertInfo;
+        this.descriptor = new VmMetricDescriptor(metricName, alertInfo, MetricFamily.GPU, "monitor_gpu_");
     }
 
-    @Override
-    public MetricFamily metricFamily() {
-        return MetricFamily.GPU;
-    }
-
-    @Override
-    public String metricPrefix() {
-        return "monitor_gpu_";
-    }
-
+    /** Writes one GPU's gauges, labelled by device id, name and vendor. */
     public static void write(MetricWriteContext ctx, GpuMetric gpu) {
         MetricWriteContext labeled = ctx.withLabel("gpu", gpu.name()).withLabel("device_id", gpu.deviceId());
         if (gpu.vendor() != null) {

@@ -133,15 +133,13 @@ function UserSessionsSection() {
     ? sessions
     : sessions.slice(0, COLLAPSED_SESSION_COUNT)
   const otherSessions = sessions.filter((session) => !session.current)
-  const sessionDescription =
-    sessions.length > 0
-      ? sessionCountLabel(sessions.length)
-      : "Devices currently signed in to your account."
 
   return (
     <AccountCard
       title="Active sessions"
-      description={sessionDescription}
+      description={
+        sessions.length > 0 ? sessionCountLabel(sessions.length) : undefined
+      }
       action={
         !sessionsQuery.error && !sessionsQuery.isPending ? (
           <RevokeOtherSessionsButton disabled={otherSessions.length === 0} />

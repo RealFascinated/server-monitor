@@ -1,5 +1,6 @@
 import { Server } from "lucide-react"
 
+import { CreateServerDialog } from "@/components/user/create-server-dialog"
 import { PageHeader } from "@/components/page-header"
 
 function ServersHeader() {
@@ -7,7 +8,7 @@ function ServersHeader() {
     <PageHeader
       icon={Server}
       title="Servers"
-      description="Health and metrics for servers you own or can view."
+      actions={<CreateServerDialog />}
     />
   )
 }

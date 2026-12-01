@@ -1,3 +1,4 @@
+import { SectionHeading } from "@/components/section-heading"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import {
   getCoreRowModel,
@@ -295,17 +296,19 @@ function ServerAccessView({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-4">
-          <h3 className="text-lg font-bold text-foreground">Members</h3>
-          {canManage ? <InviteMemberDialog serverId={serverId} /> : null}
-        </div>
+        <SectionHeading
+          title="Members"
+          action={
+            canManage ? <InviteMemberDialog serverId={serverId} /> : undefined
+          }
+        />
 
         <DataTable table={membersTable} />
       </div>
 
       {canManage ? (
         <div className="flex flex-col gap-3">
-          <h3 className="text-lg font-bold text-foreground">Pending invites</h3>
+          <SectionHeading title="Pending invites" />
 
           {access.pendingInvites.length === 0 ? (
             <p className="text-muted-foreground">No pending invites.</p>

@@ -1,22 +1,28 @@
 package cc.fascinated.monitor.support;
 
-import cc.fascinated.monitor.alert.AlertEvaluator;
-import cc.fascinated.monitor.alert.AlertRuleCache;
+import cc.fascinated.monitor.alert.engine.AlertDispatcher;
+import cc.fascinated.monitor.alert.engine.AlertEvaluator;
+import cc.fascinated.monitor.alert.engine.AlertRuleCache;
+import cc.fascinated.monitor.preference.PreferenceStore;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.junit.jupiter.api.BeforeEach;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-import java.lang.reflect.Field;
-import java.util.Map;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -54,8 +60,14 @@ public abstract class IntegrationTestBase {
     @Autowired
     private AlertEvaluator alertEvaluator;
 
+    @Autowired
+    private AlertDispatcher alertDispatcher;
+
+    @Autowired
+    private PreferenceStore preferenceStore;
+
     @BeforeEach
-    void resetIntegrationState() throws Exception {
+    void resetIntegrationState() {
         this.jdbcTemplate.execute("""
                 TRUNCATE TABLE
                     password_reset_tokens,
@@ -76,16 +88,33 @@ public abstract class IntegrationTestBase {
                     users
                 RESTART IDENTITY CASCADE
                 """);
+        deleteAllMetricSeries();
         this.alertRuleCache.invalidateAll();
         this.alertEvaluator.purgeAll();
-        clearStaticMap("cc.fascinated.monitor.service.SettingsService$Settings", "CACHE");
-        clearStaticMap("cc.fascinated.monitor.service.UserPreferencesService$Preferences", "CACHE");
+        this.alertDispatcher.reset();
+        this.preferenceStore.clear();
     }
 
-    private static void clearStaticMap(String className, String fieldName) throws Exception {
-        Field field = Class.forName(className).getDeclaredField(fieldName);
-        field.setAccessible(true);
-        ((Map<?, ?>) field.get(null)).clear();
+    /**
+     * Server ids restart from 1 after every truncate, so samples a previous test wrote for "server 1" would otherwise
+     * show up in this test's queries and previews.
+     */
+    private static void deleteAllMetricSeries() {
+        URI deleteUrl = URI.create("http://%s:%d/api/v1/admin/tsdb/delete_series?match[]=%s".formatted(
+                VICTORIA_METRICS.getHost(), VICTORIA_METRICS.getMappedPort(8428), "%7B__name__%3D~%22.%2B%22%7D"));
+        try {
+            HttpResponse<Void> response = HttpClient.newHttpClient().send(
+                    HttpRequest.newBuilder(deleteUrl).POST(HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpResponse.BodyHandlers.discarding());
+            if (response.statusCode() / 100 != 2) {
+                throw new IllegalStateException("VictoriaMetrics delete_series failed: " + response.statusCode());
+            }
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(exception);
+        }
     }
 
     @DynamicPropertySource

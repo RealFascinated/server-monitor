@@ -10,7 +10,6 @@ type AdminBooleanSettingProps = {
   settings: AdminSettingResponse[]
   definition: BooleanSettingDefinition
   label: string
-  description: string
   tooltip?: string
 }
 
@@ -18,7 +17,6 @@ function AdminBooleanSetting({
   settings,
   definition,
   label,
-  description,
   tooltip,
 }: AdminBooleanSettingProps) {
   const { mutation } = useAdminSettingUpdate(definition)
@@ -36,7 +34,6 @@ function AdminBooleanSetting({
   return (
     <SettingsPreferenceRow
       label={label}
-      description={description}
       control={
         tooltip ? (
           <SimpleTooltip content={tooltip}>{control}</SimpleTooltip>

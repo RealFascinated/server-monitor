@@ -77,6 +77,9 @@ monitor:
   victoriametrics:
     import-url: http://localhost:8428/api/v1/import/prometheus
     delete-token: "set_me" # VictoriaMetrics -httpAuthKey for admin/tsdb/delete_series
+    connect-timeout: 5s
+    query-timeout: 30s
+    write-timeout: 30s
   servers:
     offline-threshold: 2m
     connectivity-probe-url: https://connectivitycheck.gstatic.com/generate_204

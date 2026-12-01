@@ -1,17 +1,15 @@
 package cc.fascinated.monitor.server.ingest;
 
-import cc.fascinated.monitor.config.MonitorIngestProperties;
-import cc.fascinated.monitor.model.dto.request.server.ingest.IngestServerMetrics;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.CpuCoreMetric;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.DiskMetric;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.DockerContainerMetric;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.GpuMetric;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.InterfaceMetrics;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.MdArrayMetric;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.SmartMetric;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.TcpConnectionMetric;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.TemperatureMetric;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.ZfsPoolMetric;
+import cc.fascinated.monitor.agent.payload.CpuCoreMetric;
+import cc.fascinated.monitor.agent.payload.DiskMetric;
+import cc.fascinated.monitor.agent.payload.DockerContainerMetric;
+import cc.fascinated.monitor.agent.payload.GpuMetric;
+import cc.fascinated.monitor.agent.payload.InterfaceMetrics;
+import cc.fascinated.monitor.agent.payload.MdArrayMetric;
+import cc.fascinated.monitor.agent.payload.SmartMetric;
+import cc.fascinated.monitor.agent.payload.TcpConnectionMetric;
+import cc.fascinated.monitor.agent.payload.TemperatureMetric;
+import cc.fascinated.monitor.agent.payload.ZfsPoolMetric;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

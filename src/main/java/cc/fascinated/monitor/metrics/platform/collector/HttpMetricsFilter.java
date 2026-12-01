@@ -1,6 +1,6 @@
 package cc.fascinated.monitor.metrics.platform.collector;
 
-import cc.fascinated.monitor.util.HttpPathNormalizer;
+import cc.fascinated.monitor.common.web.HttpPathNormalizer;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,6 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+/** Records a counter and a latency histogram for every HTTP request, labelled by method, route and status. */
 @Component
 @ConditionalOnProperty(prefix = "monitor.metrics", name = "enabled", havingValue = "true", matchIfMissing = true)
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)

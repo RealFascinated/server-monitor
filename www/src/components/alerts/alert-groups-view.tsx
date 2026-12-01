@@ -2,6 +2,7 @@ import {
   getCoreRowModel,
   useLegacyTable as useReactTable,
 } from "@tanstack/react-table/legacy"
+import { AlertsPage } from "@/components/alerts/alerts-page"
 import type { LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy"
 import { flexRender } from "@tanstack/react-table"
 import { Link, useNavigate } from "@tanstack/react-router"
@@ -259,47 +260,41 @@ function AlertGroupsView() {
   )
 
   return (
-    <QueryStatusShell
-      error={groups.error}
-      isPending={groups.isPending}
-      loadingMessage="Loading groups…"
-      fallbackMessage="Could not load alert groups."
-      fallbackTitle="Groups unavailable"
-    >
-      <div className="flex flex-col gap-6">
-        <FiringAlerts />
+    <AlertsPage actions={<GroupDialog />}>
+      <QueryStatusShell
+        error={groups.error}
+        isPending={groups.isPending}
+        loadingMessage="Loading groups…"
+        fallbackMessage="Could not load alert groups."
+        fallbackTitle="Groups unavailable"
+      >
+        <div className="flex flex-col gap-4 sm:gap-6">
+          <FiringAlerts />
 
-        {uncoveredServers.length > 0 ? (
-          <Callout type="warning" title="Some servers have no alerts">
-            {uncoveredServers.map((server) => server.serverName).join(", ")}{" "}
-            {uncoveredServers.length === 1 ? "is" : "are"} not in any enabled
-            alert group. Add {uncoveredServers.length === 1 ? "it" : "them"} to
-            a group, or enable one, to be notified when something goes wrong.
-          </Callout>
-        ) : null}
+          {uncoveredServers.length > 0 ? (
+            <Callout type="warning" title="Some servers have no alerts">
+              {uncoveredServers.map((server) => server.serverName).join(", ")}{" "}
+              {uncoveredServers.length === 1 ? "is" : "are"} not in any enabled
+              alert group. Add {uncoveredServers.length === 1 ? "it" : "them"}{" "}
+              to a group, or enable one, to be notified when something goes
+              wrong.
+            </Callout>
+          ) : null}
 
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              Put servers in a group and every alert on the group applies to all
-              of them.
-            </p>
-            <GroupDialog />
+          <div className="flex flex-col gap-3">
+            {groups.data && groups.data.length > 0 ? (
+              <GroupsTable groups={groups.data} />
+            ) : (
+              <EmptyState
+                icon={FolderKanban}
+                title="No alert groups"
+                description="Create a group, add servers to it, then add the alerts those servers should share."
+              />
+            )}
           </div>
-
-          {groups.data && groups.data.length > 0 ? (
-            <GroupsTable groups={groups.data} />
-          ) : (
-            <EmptyState
-              icon={FolderKanban}
-              title="No alert groups"
-              description="Create a group, add servers to it, then add the alerts those servers should share."
-              action={<GroupDialog />}
-            />
-          )}
         </div>
-      </div>
-    </QueryStatusShell>
+      </QueryStatusShell>
+    </AlertsPage>
   )
 }
 

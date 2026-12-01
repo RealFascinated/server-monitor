@@ -1,69 +1,65 @@
 package cc.fascinated.monitor.server.access;
 
-import cc.fascinated.monitor.exception.impl.ConflictException;
-import cc.fascinated.monitor.exception.impl.NotFoundException;
-import cc.fascinated.monitor.exception.impl.UnauthorizedException;
-import cc.fascinated.monitor.alert.AlertStateService;
-import cc.fascinated.monitor.model.domain.server.ServerPermission;
-import cc.fascinated.monitor.model.domain.server.ServerRole;
-import cc.fascinated.monitor.model.dto.request.server.ServerMemberInviteRequest;
-import cc.fascinated.monitor.model.dto.response.server.access.*;
-import cc.fascinated.monitor.model.persistance.ServerInviteRow;
-import cc.fascinated.monitor.model.persistance.ServerMemberRow;
-import cc.fascinated.monitor.model.persistance.ServerRow;
-import cc.fascinated.monitor.model.persistance.UserRow;
-import cc.fascinated.monitor.repository.ServerInviteRepository;
-import cc.fascinated.monitor.repository.ServerMemberRepository;
-import cc.fascinated.monitor.repository.ServerRepository;
-import cc.fascinated.monitor.repository.UserRepository;
-import cc.fascinated.monitor.service.MailService;
-import cc.fascinated.monitor.util.AuthUtils;
-import cc.fascinated.monitor.util.UserUtils;
+import org.springframework.context.ApplicationEventPublisher;
+import cc.fascinated.monitor.server.event.ServerMemberRemovedEvent;
+import cc.fascinated.monitor.server.event.ServerMemberAddedEvent;
+import cc.fascinated.monitor.common.security.AuthUtils;
+import cc.fascinated.monitor.common.exception.impl.ConflictException;
+import cc.fascinated.monitor.common.exception.impl.NotFoundException;
+import cc.fascinated.monitor.common.exception.impl.UnauthorizedException;
+import cc.fascinated.monitor.common.mail.MailService;
+import cc.fascinated.monitor.server.ServerRepository;
+import cc.fascinated.monitor.server.ServerRow;
+import cc.fascinated.monitor.user.UserRepository;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.UserUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** Server membership: roles and permissions, invites, and the rules for joining and leaving. */
 @Service
 public class ServerAccessService {
     private static final int INVITE_TOKEN_BYTES = 32;
-    private static final long INVITE_DURATION_DAYS = 7;
+
+    /** How long an invite link stays usable; the email text reports the same duration. */
+    public static final Duration INVITE_TTL = Duration.ofDays(7);
 
     private final ServerMemberRepository serverMemberRepository;
     private final ServerInviteRepository serverInviteRepository;
     private final ServerRepository serverRepository;
     private final UserRepository userRepository;
     private final MailService mailService;
-    private final AlertStateService alertStateService;
-    private final SecureRandom secureRandom = new SecureRandom();
+    private final ApplicationEventPublisher eventPublisher;
 
     public ServerAccessService(ServerMemberRepository serverMemberRepository,
                                ServerInviteRepository serverInviteRepository,
                                ServerRepository serverRepository,
                                UserRepository userRepository,
                                MailService mailService,
-                               AlertStateService alertStateService) {
+                               ApplicationEventPublisher eventPublisher) {
         this.serverMemberRepository = serverMemberRepository;
         this.serverInviteRepository = serverInviteRepository;
         this.serverRepository = serverRepository;
         this.userRepository = userRepository;
         this.mailService = mailService;
-        this.alertStateService = alertStateService;
+        this.eventPublisher = eventPublisher;
     }
 
+    /** The user's role on a server, empty when they are not a member. */
     public Optional<ServerRole> findRole(long serverId, long userId) {
         return this.serverMemberRepository.findByServerIdAndUserId(serverId, userId)
                 .map(ServerMemberRow::getRole);
     }
 
+    /** Every server the user belongs to, mapped to their role there. */
     public Map<Long, ServerRole> findRolesByUserId(long userId) {
         return this.serverMemberRepository.findByUserId(userId).stream()
                 .collect(Collectors.toMap(
@@ -72,10 +68,12 @@ public class ServerAccessService {
                 ));
     }
 
+    /** Ids of the servers the user is a member of. */
     public List<Long> findAccessibleServerIds(long userId) {
         return this.serverMemberRepository.findServerIdsByUserId(userId);
     }
 
+    /** Fails the request unless the user's role on the server grants the permission. */
     public void requirePermission(UserRow user, ServerRow server, ServerPermission permission) {
         ServerRole role = findRole(server.getId(), user.getId()).orElse(null);
         if (role == null || !role.has(permission)) {
@@ -83,10 +81,12 @@ public class ServerAccessService {
         }
     }
 
+    /** True when the user's role on the server grants the permission. */
     public boolean hasPermission(long serverId, long userId, ServerPermission permission) {
         return findRole(serverId, userId).map(role -> role.has(permission)).orElse(false);
     }
 
+    /** The user who owns the server, failing when the owner row is missing. */
     public UserRow getOwnerUser(ServerRow server) {
         ServerMemberRow ownerMember = this.serverMemberRepository.findByServerIdAndRole(server.getId(), ServerRole.OWNER)
                 .orElseThrow(() -> new NotFoundException("Server owner not found"));
@@ -94,12 +94,14 @@ public class ServerAccessService {
                 .orElseThrow(() -> new NotFoundException("Server owner not found"));
     }
 
+    /** Adds the user as the server's owner and seeds their alert state. */
     @Transactional
     public void addOwner(long serverId, long userId, Instant joinedAt) {
         this.serverMemberRepository.save(new ServerMemberRow(serverId, userId, ServerRole.OWNER, joinedAt));
-        this.alertStateService.onMemberAdded(serverId, userId);
+        this.eventPublisher.publishEvent(new ServerMemberAddedEvent(serverId, userId));
     }
 
+    /** Owner, members and pending invites of a server, for callers allowed to list members. */
     public ServerAccessListResponse listAccess(UserRow user, ServerRow server) {
         requirePermission(user, server, ServerPermission.LIST_MEMBERS);
 
@@ -127,6 +129,7 @@ public class ServerAccessService {
         );
     }
 
+    /** Creates an invite for an email address and mails the join link. */
     @Transactional
     public ServerInviteCreatedResponse inviteUser(UserRow user, ServerRow server, ServerMemberInviteRequest request) {
         requirePermission(user, server, ServerPermission.INVITE_MEMBERS);
@@ -148,7 +151,7 @@ public class ServerAccessService {
             throw new ConflictException("A pending invite already exists for this email");
         }
 
-        String token = generateInviteToken();
+        String token = AuthUtils.randomToken(INVITE_TOKEN_BYTES);
         Instant now = Instant.now();
         ServerInviteRow invite = this.serverInviteRepository.save(new ServerInviteRow(
                 server.getId(),
@@ -156,7 +159,7 @@ public class ServerAccessService {
                 ServerRole.VIEWER,
                 AuthUtils.hash(token),
                 user.getId(),
-                now.plus(INVITE_DURATION_DAYS, ChronoUnit.DAYS),
+                now.plus(INVITE_TTL),
                 now
         ));
 
@@ -164,12 +167,14 @@ public class ServerAccessService {
                 email,
                 token,
                 server.getServerName(),
-                user.getEmail()
+                user.getEmail(),
+                INVITE_TTL
         );
 
         return ServerInviteCreatedResponse.from(invite, token);
     }
 
+    /** Removes a member, refusing to remove the owner. */
     @Transactional
     public void removeMember(UserRow user, ServerRow server, long memberUserId) {
         requirePermission(user, server, ServerPermission.REMOVE_MEMBERS);
@@ -183,16 +188,18 @@ public class ServerAccessService {
         }
 
         this.serverMemberRepository.deleteByServerIdAndUserId(server.getId(), memberUserId);
-        this.alertStateService.onMemberRemoved(server.getId(), memberUserId);
+        this.eventPublisher.publishEvent(new ServerMemberRemovedEvent(server.getId(), memberUserId));
     }
 
+    /** Removes the caller from the server's members. */
     @Transactional
     public void leaveServer(UserRow user, ServerRow server) {
         requirePermission(user, server, ServerPermission.LEAVE_SERVER);
         this.serverMemberRepository.deleteByServerIdAndUserId(server.getId(), user.getId());
-        this.alertStateService.onMemberRemoved(server.getId(), user.getId());
+        this.eventPublisher.publishEvent(new ServerMemberRemovedEvent(server.getId(), user.getId()));
     }
 
+    /** Deletes a pending invite that belongs to this server. */
     @Transactional
     public void revokeInvite(UserRow user, ServerRow server, long inviteId) {
         requirePermission(user, server, ServerPermission.REVOKE_INVITES);
@@ -204,6 +211,7 @@ public class ServerAccessService {
         this.serverInviteRepository.delete(invite);
     }
 
+    /** Invites addressed to the user that have not expired. */
     public List<UserPendingInviteResponse> listPendingInvites(UserRow user) {
         List<ServerInviteRow> invites = this.serverInviteRepository.findByEmailIgnoreCaseAndExpiresAtAfter(
                 user.getEmail(),
@@ -236,6 +244,7 @@ public class ServerAccessService {
                 .toList();
     }
 
+    /** Public preview of an invite from its token, shown before the invitee signs in. */
     public ServerInvitePreviewResponse previewInvite(String token) {
         ServerInviteRow invite = this.serverInviteRepository
                 .findByTokenHashAndExpiresAtAfter(AuthUtils.hash(token), Instant.now())
@@ -250,6 +259,7 @@ public class ServerAccessService {
         return ServerInvitePreviewResponse.from(invite, server, invitedBy);
     }
 
+    /** Accepts an invite by its token and adds the user as a member. */
     @Transactional
     public ServerMemberResponse acceptInvite(UserRow user, String token) {
         ServerInviteRow invite = this.serverInviteRepository
@@ -259,6 +269,7 @@ public class ServerAccessService {
         return fulfillInvite(user, invite);
     }
 
+    /** Accepts an invite the user picked from their pending list. */
     @Transactional
     public ServerMemberResponse acceptInviteById(UserRow user, long inviteId) {
         ServerInviteRow invite = this.serverInviteRepository.findById(inviteId)
@@ -289,18 +300,12 @@ public class ServerAccessService {
                 now
         ));
         this.serverInviteRepository.delete(invite);
-        this.alertStateService.onMemberAdded(serverId, user.getId());
+        this.eventPublisher.publishEvent(new ServerMemberAddedEvent(serverId, user.getId()));
 
         ServerRow server = this.serverRepository.findById(serverId)
                 .orElseThrow(() -> new NotFoundException("Server \"%s\" not found".formatted(serverId)));
 
         return ServerMemberResponse.from(server, member);
-    }
-
-    private String generateInviteToken() {
-        byte[] bytes = new byte[INVITE_TOKEN_BYTES];
-        this.secureRandom.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private Map<Long, UserRow> loadUsers(List<Long> userIds) {

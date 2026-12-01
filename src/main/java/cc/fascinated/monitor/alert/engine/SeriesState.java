@@ -1,6 +1,6 @@
 package cc.fascinated.monitor.alert.engine;
 
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -64,10 +64,12 @@ public final class SeriesState {
         return true;
     }
 
+    /** Marks the series as no longer silenced. */
     public synchronized void unsilence() {
         this.silenced = false;
     }
 
+    /** True while the alert is muted. */
     public synchronized boolean isSilenced() {
         return this.silenced;
     }
@@ -76,18 +78,22 @@ public final class SeriesState {
         return this.firing;
     }
 
+    /** True while the alert is firing. */
     public synchronized boolean isFiring() {
         return this.firing;
     }
 
+    /** When the alert started firing, in epoch seconds. */
     public synchronized long firingSince() {
         return this.firingSince;
     }
 
+    /** The most alerting value seen since it started firing, reported as the peak in notifications. */
     public synchronized double worstValue() {
         return this.worstValue;
     }
 
+    /** Latest sample time seen for the series, in epoch seconds. */
     public synchronized long lastSeen() {
         return this.lastSeen;
     }

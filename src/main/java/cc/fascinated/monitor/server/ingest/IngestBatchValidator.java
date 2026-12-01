@@ -1,12 +1,8 @@
 package cc.fascinated.monitor.server.ingest;
 
-import cc.fascinated.monitor.config.MonitorIngestProperties;
-import cc.fascinated.monitor.exception.impl.BadRequestException;
-import cc.fascinated.monitor.model.dto.request.server.ingest.IngestBatchRequest;
-import cc.fascinated.monitor.model.dto.request.server.ingest.IngestServerMetrics;
+import cc.fascinated.monitor.common.exception.impl.BadRequestException;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -34,6 +30,7 @@ public class IngestBatchValidator {
         this.sampleChecker = sampleChecker;
     }
 
+    /** A sample that passed validation: the timestamp to store it at and its payload. */
     public record AcceptedSample(Instant timestamp, IngestServerMetrics metrics) {}
 
     /**
@@ -91,10 +88,5 @@ public class IngestBatchValidator {
 
         accepted.sort((a, b) -> a.timestamp().compareTo(b.timestamp()));
         return new BatchPlan(accepted, skipped);
-    }
-
-    /** Exposed for tests and callers that need the configured window. */
-    public Duration maxBackfill() {
-        return this.properties.getMaxBackfill();
     }
 }

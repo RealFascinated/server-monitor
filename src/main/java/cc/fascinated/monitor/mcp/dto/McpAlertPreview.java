@@ -1,7 +1,7 @@
 package cc.fascinated.monitor.mcp.dto;
 
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
-import cc.fascinated.monitor.model.dto.response.alert.AlertPreviewResponse;
+import cc.fascinated.monitor.alert.preview.AlertPreviewResponse;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
 
 import java.util.List;
 import java.util.Map;
@@ -20,6 +20,7 @@ public record McpAlertPreview(
         boolean truncated,
         List<Series> series
 ) {
+    /** One previewed series reduced to its range statistics and firing intervals. */
     public record Series(
             Map<String, String> labels,
             double min,
@@ -28,6 +29,7 @@ public record McpAlertPreview(
             List<AlertPreviewResponse.Interval> firing
     ) {}
 
+    /** Builds the MCP preview from the HTTP preview response. */
     public static McpAlertPreview from(AlertPreviewResponse preview) {
         List<Series> series = preview.series().stream().map(McpAlertPreview::summarise).toList();
         return new McpAlertPreview(preview.unit(), preview.from(), preview.to(), preview.stepSeconds(),

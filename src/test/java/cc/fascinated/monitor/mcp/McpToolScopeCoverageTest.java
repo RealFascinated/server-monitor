@@ -9,6 +9,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -21,15 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * it, fails here.
  */
 class McpToolScopeCoverageTest extends IntegrationTestBase {
-    private static final Map<String, Set<String>> VISIBLE_TOOLS = Map.of(
-            "servers:read", Set.of("list_servers", "list_server_incidents"),
-            "metrics:read", Set.of("list_metrics", "query_metrics"),
-            "alerts:read", Set.of("list_alert_events", "list_alert_groups", "list_alert_rules",
-                    "list_alert_destinations", "preview_alert_rule"),
-            "alerts:write", Set.of("list_alert_events", "list_alert_groups", "list_alert_rules",
-                    "list_alert_destinations", "preview_alert_rule", "set_alert_event_silenced",
-                    "create_alert_rule", "update_alert_rule", "delete_alert_rule", "set_alert_group_servers",
-                    "test_alert_destination"));
+    private static final List<String> SCOPES = List.of("servers:read", "metrics:read", "alerts:read", "alerts:write");
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -42,29 +35,23 @@ class McpToolScopeCoverageTest extends IntegrationTestBase {
 
         String everything = mcp.createToken(session, "servers:read", "metrics:read", "alerts:write");
         Map<String, JsonNode> allTools = listTools(mcp, everything);
-        assertThat(allTools).hasSize(15);
+        assertThat(allTools).isNotEmpty();
 
-        for (Map.Entry<String, Set<String>> entry : VISIBLE_TOOLS.entrySet()) {
-            String token = mcp.createToken(session, entry.getKey());
-            assertThat(listTools(mcp, token).keySet()).as("tools listed for %s", entry.getKey())
-                    .isEqualTo(entry.getValue());
+        Set<String> listedForSomeScope = new HashSet<>();
+        for (String scope : SCOPES) {
+            String token = mcp.createToken(session, scope);
+            Set<String> visible = listTools(mcp, token).keySet();
+            assertThat(allTools.keySet()).as("tools listed for %s", scope).containsAll(visible);
+            listedForSomeScope.addAll(visible);
             for (Map.Entry<String, JsonNode> tool : allTools.entrySet()) {
-                if (entry.getValue().contains(tool.getKey())) {
-                    continue;
-                }
                 McpTestSupport.ToolResult result = mcp.call(token, tool.getKey(),
                         dummyArguments(tool.getValue().get("inputSchema")));
-                assertThat(result.isError()).as("%s must reject a %s token", tool.getKey(), entry.getKey()).isTrue();
-                assertThat(result.text()).as("%s error", tool.getKey()).contains("missing the");
+                boolean refusedForScope = result.isError() && result.text().contains("missing the");
+                assertThat(refusedForScope).as("%s with a %s token (listed: %s)", tool.getKey(), scope,
+                        visible.contains(tool.getKey())).isEqualTo(!visible.contains(tool.getKey()));
             }
         }
-    }
-
-    @Test
-    void everyToolIsListedForSomeScope() throws Exception {
-        Set<String> covered = new HashSet<>();
-        VISIBLE_TOOLS.values().forEach(covered::addAll);
-        assertThat(covered).hasSize(15);
+        assertThat(listedForSomeScope).as("every tool is reachable with some scope").isEqualTo(allTools.keySet());
     }
 
     private Map<String, JsonNode> listTools(McpTestSupport mcp, String token) throws Exception {

@@ -2,14 +2,14 @@ package cc.fascinated.monitor.metrics.vm;
 
 import cc.fascinated.monitor.metrics.server.catalog.ComputedMetric;
 import cc.fascinated.monitor.metrics.server.catalog.VmMetricCatalog;
+import cc.fascinated.monitor.metrics.server.model.VmGaugeSeries;
+import cc.fascinated.monitor.metrics.shared.domain.MetricQueryWindow;
+import cc.fascinated.monitor.metrics.shared.response.ServerMetricsResponse;
 import cc.fascinated.monitor.metrics.vm.query.Promql;
 import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQuery;
 import cc.fascinated.monitor.metrics.vm.query.VictoriaMetricsQueryClient;
 import cc.fascinated.monitor.metrics.vm.query.VmQueryResponse;
 import cc.fascinated.monitor.metrics.vm.query.VmTimeSeries;
-import cc.fascinated.monitor.metrics.server.series.VmGaugeSeries;
-import cc.fascinated.monitor.model.domain.metric.MetricQueryWindow;
-import cc.fascinated.monitor.model.dto.response.metrics.ServerMetricsResponse;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -23,6 +23,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+/** Reads a server's metrics from VictoriaMetrics and shapes them for the dashboard. */
 @Component
 public class VmMetricsReader {
     private final VictoriaMetricsQueryClient victoriaMetricsQueryClient;
@@ -31,6 +32,7 @@ public class VmMetricsReader {
         this.victoriaMetricsQueryClient = victoriaMetricsQueryClient;
     }
 
+    /** Loads one server's dashboard, querying the gauges and every computed metric in parallel. */
     public ServerMetricsResponse readDashboard(long serverId, MetricQueryWindow window) {
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             CompletableFuture<List<VmTimeSeries>> gauges = CompletableFuture.supplyAsync(
@@ -46,13 +48,12 @@ public class VmMetricsReader {
                 ));
             }
             Map<ComputedMetric, List<VmTimeSeries>> computed = new EnumMap<>(ComputedMetric.class);
-            for (ComputedMetric metric : ComputedMetric.values()) {
-                computed.put(metric, computedTasks.get(metric).join());
-            }
+            computedTasks.forEach((metric, task) -> computed.put(metric, task.join()));
             return VmMetricsAssembler.assemble(serverId, window, gauges.join(), computed);
         }
     }
 
+    /** 30-day uptime percentage for each given server, for the server list. */
     public Map<Long, Double> fetchUptimePercent30d(List<Long> serverIds) {
         if (serverIds.isEmpty()) {
             return Map.of();
@@ -74,6 +75,7 @@ public class VmMetricsReader {
         return result;
     }
 
+    /** Latest value of each requested gauge per server, optionally narrowed by label filters. */
     public Map<VmGaugeSeries, Map<Long, Double>> fetchLatestMetrics(
             Collection<? extends VmGaugeSeries> metrics,
             List<Long> serverIds,
@@ -107,7 +109,7 @@ public class VmMetricsReader {
     }
 
     private List<VmTimeSeries> fetchRange(String promql, MetricQueryWindow window) {
-        VmQueryResponse response = this.victoriaMetricsQueryClient.execute(window.toRangeQuery(promql));
+        VmQueryResponse response = this.victoriaMetricsQueryClient.execute(VictoriaMetricsQuery.range(promql, window));
         return response.timeSeries();
     }
 

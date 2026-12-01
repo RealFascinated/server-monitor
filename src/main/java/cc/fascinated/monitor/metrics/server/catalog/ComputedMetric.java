@@ -1,10 +1,13 @@
 package cc.fascinated.monitor.metrics.server.catalog;
 
+import cc.fascinated.monitor.metrics.vm.query.Promql;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
 import java.util.function.LongFunction;
 
+/** Metrics derived from PromQL when read, rather than stored by the agent. */
 @Getter
 @Accessors(fluent = true)
 public enum ComputedMetric {
@@ -26,6 +29,7 @@ public enum ComputedMetric {
         this.promqlBuilder = promqlBuilder;
     }
 
+    /** PromQL that evaluates this computed metric for one server. */
     public String promql(long serverId) {
         return this.promqlBuilder.apply(serverId);
     }
@@ -38,7 +42,7 @@ public enum ComputedMetric {
      * would take longer than {@link #ETA_MAX_SECONDS} to fill, since those values are noise, not a forecast.
      */
     private static String diskEtaUntilFullPromql(long serverId) {
-        String selector = "{server_id=\"" + serverId + "\"}";
+        String selector = Promql.serverSelector(serverId);
         String total = "monitor_disk_total_bytes" + selector;
         String used = "monitor_disk_used_bytes" + selector;
         String growthPerSecond = "deriv(" + used + "[" + ETA_GROWTH_WINDOW + "])";
@@ -57,7 +61,7 @@ public enum ComputedMetric {
      * {@link #WEAR_ETA_MAX_SECONDS} out (where whole-percent rounding makes the figure meaningless) get no point.
      */
     private static String smartEtaUntilWornOutPromql(long serverId) {
-        String selector = "{server_id=\"" + serverId + "\"}";
+        String selector = Promql.serverSelector(serverId);
         String used = "((monitor_smart_percentage_used" + selector + " or monitor_smart_endurance_used_percent" + selector
                 + ") > 0) < 100";
         String powerOnHours = "monitor_smart_power_on_hours" + selector;

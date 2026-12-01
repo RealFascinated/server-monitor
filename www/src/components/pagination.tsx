@@ -68,7 +68,7 @@ function Pagination({
             onPageSizeChange(Number(value))
           }}
         >
-          <SelectTrigger size="sm" className="h-7 min-w-[7.5rem]">
+          <SelectTrigger size="sm" className="min-w-[7.5rem]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

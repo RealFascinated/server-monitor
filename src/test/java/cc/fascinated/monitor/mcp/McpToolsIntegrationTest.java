@@ -1,6 +1,6 @@
 package cc.fascinated.monitor.mcp;
 
-import cc.fascinated.monitor.model.dto.response.server.CreatedServerResponse;
+import cc.fascinated.monitor.server.CreatedServerResponse;
 import cc.fascinated.monitor.support.IntegrationTestBase;
 import cc.fascinated.monitor.support.TestAuthSupport;
 import cc.fascinated.monitor.support.TestFixtures;
@@ -320,8 +320,16 @@ class McpToolsIntegrationTest extends IntegrationTestBase {
                 "groupId", groupId, "metric", "monitor_does_not_exist", "operator", "MORE_THAN", "threshold", 1,
                 "severity", "WARNING"));
 
+        String restBody = this.mockMvc.perform(post("/v1/alerts/rules")
+                        .header("Authorization", TestAuthSupport.bearer(this.session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.objectMapper.writeValueAsString(args(
+                                "groupId", groupId, "metric", "monitor_does_not_exist", "operator", "MORE_THAN",
+                                "threshold", 1, "severity", "WARNING"))))
+                .andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString();
         assertThat(result.isError()).isTrue();
-        assertThat(result.text()).containsIgnoringCase("metric");
+        assertThat(result.text()).contains(this.objectMapper.readTree(restBody).get("message").asString());
     }
 
     @Test

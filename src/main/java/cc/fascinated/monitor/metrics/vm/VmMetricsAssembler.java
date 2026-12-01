@@ -1,23 +1,27 @@
 package cc.fascinated.monitor.metrics.vm;
 
 import cc.fascinated.monitor.metrics.server.catalog.ComputedMetric;
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
 import cc.fascinated.monitor.metrics.server.catalog.VmMetricCatalog;
+import cc.fascinated.monitor.metrics.shared.domain.MetricQueryWindow;
+import cc.fascinated.monitor.metrics.shared.response.LabeledSeries;
+import cc.fascinated.monitor.metrics.shared.response.MetricsResponse;
+import cc.fascinated.monitor.metrics.shared.response.ServerMetricsResponse;
 import cc.fascinated.monitor.metrics.vm.assembler.TimeSeriesAssembly;
 import cc.fascinated.monitor.metrics.vm.query.VmTimeSeries;
-import cc.fascinated.monitor.model.domain.metric.MetricQueryWindow;
-import cc.fascinated.monitor.model.dto.response.metrics.LabeledSeries;
-import cc.fascinated.monitor.model.dto.response.metrics.MetricsResponse;
-import cc.fascinated.monitor.model.dto.response.metrics.ServerMetricsResponse;
+import cc.fascinated.monitor.metrics.server.model.MetricSection;
+import cc.fascinated.monitor.metrics.vm.assembler.MetricTimeGrid;
 
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/** Turns raw VictoriaMetrics series into the dashboard response, grouped by metric section. */
 public final class VmMetricsAssembler {
     private VmMetricsAssembler() {}
 
+    /** Assembles one server's dashboard from its gauge series and the stored computed-metric series. */
     public static ServerMetricsResponse assemble(long id, MetricQueryWindow window,
                                                  List<VmTimeSeries> gauges,
                                                  Map<ComputedMetric, List<VmTimeSeries>> computed) {
@@ -93,8 +97,7 @@ public final class VmMetricsAssembler {
                 entry,
                 name,
                 family.groupingLabels(),
-                family.identityLabels(),
-                true
+                family.identityLabels()
         );
     }
 }

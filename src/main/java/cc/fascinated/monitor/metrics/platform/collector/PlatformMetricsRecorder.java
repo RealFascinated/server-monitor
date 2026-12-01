@@ -1,21 +1,23 @@
 package cc.fascinated.monitor.metrics.platform.collector;
 
-import cc.fascinated.monitor.metrics.config.MonitorMetricsProperties;
 import cc.fascinated.monitor.metrics.platform.catalog.PlatformMetricFamily;
 import cc.fascinated.monitor.metrics.shared.support.CounterAccumulator;
 import cc.fascinated.monitor.metrics.shared.support.HistogramAccumulator;
 import cc.fascinated.monitor.metrics.shared.support.LabeledCounterAccumulator;
 import cc.fascinated.monitor.metrics.shared.support.LabeledHistogramAccumulator;
+import cc.fascinated.monitor.metrics.vm.query.VmCallObserver;
 import cc.fascinated.monitor.metrics.vm.write.PrometheusWriteContext;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
+/**
+ * Accumulates platform counters and histograms in memory. Recording does not check whether platform
+ * metrics are enabled: the push scheduler owns that switch, and nothing is written to VictoriaMetrics
+ * while it is off.
+ */
 @Component
-@RequiredArgsConstructor
-public class PlatformMetricsRecorder {
-    private final MonitorMetricsProperties monitorMetricsProperties;
+public class PlatformMetricsRecorder implements VmCallObserver {
     private final CounterAccumulator ingests = new CounterAccumulator();
     private final CounterAccumulator ingestAuthFailures = new CounterAccumulator();
     private final CounterAccumulator ingestBackfilledSamples = new CounterAccumulator();
@@ -39,38 +41,28 @@ public class PlatformMetricsRecorder {
     private final LabeledCounterAccumulator alertNotifications = new LabeledCounterAccumulator();
     private final CounterAccumulator alertDropped = new CounterAccumulator();
 
+    /** Records one alert evaluation pass. */
     public void recordAlertEvaluation() {
-        if (!this.monitorMetricsProperties.isEnabled()) {
-            return;
-        }
         this.alertEvaluations.increment();
     }
 
+    /** Records one alert state change of the given type. */
     public void recordAlertTransition(String type) {
-        if (!this.monitorMetricsProperties.isEnabled()) {
-            return;
-        }
         this.alertTransitions.increment(type);
     }
 
-    public void recordAlertNotification(String status) {
-        if (!this.monitorMetricsProperties.isEnabled()) {
-            return;
-        }
-        this.alertNotifications.increment(status);
+    /** Records one notification delivery attempt for its outcome. */
+    public void recordAlertNotification(String outcome) {
+        this.alertNotifications.increment(outcome);
     }
 
+    /** Records a notification dropped because it could not be delivered. */
     public void recordAlertDropped() {
-        if (!this.monitorMetricsProperties.isEnabled()) {
-            return;
-        }
         this.alertDropped.increment();
     }
 
+    /** Records one ingest request with its duration and payload size. */
     public void recordIngest(double durationSeconds, long payloadBytes) {
-        if (!this.monitorMetricsProperties.isEnabled()) {
-            return;
-        }
         this.ingests.increment();
         this.ingestDuration.observe(durationSeconds);
         if (payloadBytes > 0) {
@@ -78,31 +70,29 @@ public class PlatformMetricsRecorder {
         }
     }
 
+    /** Records an ingest request rejected for a bad token. */
     public void recordIngestAuthFailure() {
-        if (!this.monitorMetricsProperties.isEnabled()) {
-            return;
-        }
         this.ingestAuthFailures.increment();
     }
 
+    /** Adds the number of samples written into a backfilled past. */
     public void recordBackfilledSamples(int accepted) {
-        if (!this.monitorMetricsProperties.isEnabled() || accepted <= 0) {
+        if (accepted <= 0) {
             return;
         }
         this.ingestBackfilledSamples.add(accepted);
     }
 
+    /** Adds rejected samples under the reason they were dropped. */
     public void recordRejectedSamples(String reason, int count) {
-        if (!this.monitorMetricsProperties.isEnabled() || count <= 0) {
+        if (count <= 0) {
             return;
         }
         this.ingestRejectedSamples.add(reason, count);
     }
 
+    @Override
     public void recordVmQuery(double durationSeconds, boolean success) {
-        if (!this.monitorMetricsProperties.isEnabled()) {
-            return;
-        }
         this.vmQueries.increment();
         this.vmQueryDuration.observe(durationSeconds);
         if (!success) {
@@ -110,10 +100,8 @@ public class PlatformMetricsRecorder {
         }
     }
 
+    @Override
     public void recordVmWrite(double durationSeconds, boolean success) {
-        if (!this.monitorMetricsProperties.isEnabled()) {
-            return;
-        }
         this.vmWrites.increment();
         this.vmWriteDuration.observe(durationSeconds);
         if (!success) {
@@ -121,15 +109,13 @@ public class PlatformMetricsRecorder {
         }
     }
 
+    /** Records one HTTP request's status and latency under its method and route. */
     public void recordHttpRequest(String method, String pathPattern, int status, double durationSeconds) {
-        if (!this.monitorMetricsProperties.isEnabled()) {
-            return;
-        }
-        String counterKey = httpLabelKey(method, pathPattern, String.valueOf(status));
-        this.httpRequests.increment(counterKey);
+        this.httpRequests.increment(httpLabelKey(method, pathPattern, String.valueOf(status)));
         this.httpRequestDuration.observe(httpLabelKey(method, pathPattern), durationSeconds);
     }
 
+    /** Writes every accumulated counter and histogram into a scrape payload. */
     public void writeCountersAndHistograms(PrometheusWriteContext ctx) {
         writeIngest(ctx);
         writeVm(ctx);

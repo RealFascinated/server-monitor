@@ -1,7 +1,8 @@
 package cc.fascinated.monitor.alert.engine;
 
 import cc.fascinated.monitor.alert.engine.AlertRuleEngine.Change;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.alert.model.RuleSpec;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

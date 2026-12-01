@@ -1,7 +1,6 @@
 package cc.fascinated.monitor.server.ingest;
 
-import cc.fascinated.monitor.config.MonitorIngestProperties;
-import cc.fascinated.monitor.exception.impl.TooManyRequestsException;
+import cc.fascinated.monitor.common.exception.impl.TooManyRequestsException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -54,6 +53,7 @@ public class BackfillLimiter {
         }
     }
 
+    /** Releases the server's backfill slot once a buffered batch has been written. */
     public void release(long serverId) {
         ServerWindow window = this.windows.get(serverId);
         if (window != null) {

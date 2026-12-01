@@ -58,15 +58,11 @@ function AccountSettingsView({ user }: AccountSettingsViewProps) {
   const { visibility, setColumnVisible } = useSidebarColumnVisibility()
 
   return (
-    <div className="flex flex-col gap-6 pt-4 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-10 lg:pt-6">
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-10 lg:pt-2">
       <AccountSettingsNav />
 
-      <div className="flex max-w-3xl min-w-0 flex-col gap-6">
-        <AccountSection
-          id="profile"
-          title="Profile"
-          description="Your account identity and membership."
-        >
+      <div className="flex max-w-3xl min-w-0 flex-col gap-8">
+        <AccountSection id="profile" title="Profile">
           <AccountCard>
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
               <div className="flex min-w-0 flex-col gap-1">
@@ -88,39 +84,22 @@ function AccountSettingsView({ user }: AccountSettingsViewProps) {
           </AccountCard>
         </AccountSection>
 
-        <AccountSection
-          id="security"
-          title="Security"
-          description="Your sign-in password and the devices signed in to your account."
-        >
+        <AccountSection id="security" title="Security">
           <ChangePasswordDialog />
           <UserSessionsSection />
         </AccountSection>
 
-        <AccountSection
-          id="tokens"
-          title="Tokens"
-          description="Credentials for MCP clients and scripts."
-        >
+        <AccountSection id="tokens" title="Tokens">
           <ApiTokensSection />
         </AccountSection>
 
-        <AccountSection
-          id="preferences"
-          title="Preferences"
-          description="How Monitor looks and behaves on this device."
-        >
+        <AccountSection id="preferences" title="Preferences">
           <AccountCard className="[&>*:not(:last-child)]:border-b [&>*:not(:last-child)]:border-border">
             <PreferenceGroupLabel>Appearance</PreferenceGroupLabel>
-            <SettingsPreferenceRow
-              label="Theme"
-              description="Light, dark, or match your system setting."
-              control={<ThemeSwitcher />}
-            />
+            <SettingsPreferenceRow label="Theme" control={<ThemeSwitcher />} />
             <PreferenceGroupLabel>Metrics</PreferenceGroupLabel>
             <SettingsPreferenceRow
               label="Time frame"
-              description="Preset range when opening a server's metrics."
               control={
                 <Select
                   value={defaultRange}
@@ -143,7 +122,6 @@ function AccountSettingsView({ user }: AccountSettingsViewProps) {
             />
             <SettingsPreferenceRow
               label="Temperature unit"
-              description="How temperatures appear in charts and alerts."
               control={
                 <Select
                   value={temperatureUnit}
@@ -166,7 +144,6 @@ function AccountSettingsView({ user }: AccountSettingsViewProps) {
             />
             <SettingsPreferenceRow
               label="Refresh interval"
-              description="How often open metric views poll for new data."
               control={
                 <Select
                   value={refreshInterval}
@@ -190,7 +167,6 @@ function AccountSettingsView({ user }: AccountSettingsViewProps) {
             <PreferenceGroupLabel>Sidebar</PreferenceGroupLabel>
             <SettingsPreferenceRow
               label="Detailed mode"
-              description="Show live CPU and memory stats under each server name."
               control={
                 <SettingsToggle
                   checked={detailed}
@@ -205,7 +181,6 @@ function AccountSettingsView({ user }: AccountSettingsViewProps) {
                     key={column}
                     className="bg-muted/20 pl-8"
                     label={SIDEBAR_COLUMN_LABELS[column]}
-                    description={`Show ${SIDEBAR_COLUMN_LABELS[column].toLowerCase()} in detailed server rows.`}
                     control={
                       <SettingsToggle
                         checked={visibility[column]}

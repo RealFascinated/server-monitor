@@ -1,16 +1,18 @@
 package cc.fascinated.monitor.metrics.server.series;
 
-import cc.fascinated.monitor.metrics.vm.MetricWriteContext;
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
-import cc.fascinated.monitor.metrics.server.catalog.VmMetricFamily;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.MdArrayMetric;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
-import org.jetbrains.annotations.Nullable;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.model.VmMetricDescriptor;
+import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
+import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
+import cc.fascinated.monitor.agent.payload.MdArrayMetric;
 import lombok.Getter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.Nullable;
 
+/** Software RAID (md) array health, membership and resync progress. */
 @Getter
 @Accessors(fluent = true)
 public enum MdArraySeries implements VmMetricFamily {
@@ -24,29 +26,17 @@ public enum MdArraySeries implements VmMetricFamily {
     SYNC_SPEED_KBPS("monitor_md_array_sync_speed_kbps"),
     SYNC_FINISH_MINUTES("monitor_md_array_sync_finish_minutes");
 
-    private final String metricName;
-    @Nullable
-    private final AlertInfo alertInfo;
+    private final VmMetricDescriptor descriptor;
 
     MdArraySeries(String metricName) {
         this(metricName, null);
     }
 
     MdArraySeries(String metricName, @Nullable AlertInfo alertInfo) {
-        this.metricName = metricName;
-        this.alertInfo = alertInfo;
+        this.descriptor = new VmMetricDescriptor(metricName, alertInfo, MetricFamily.MD_ARRAY, "monitor_md_array_");
     }
 
-    @Override
-    public MetricFamily metricFamily() {
-        return MetricFamily.MD_ARRAY;
-    }
-
-    @Override
-    public String metricPrefix() {
-        return "monitor_md_array_";
-    }
-
+    /** Writes one array's health and resync gauges under its array, level and sync-action labels. */
     public static void write(MetricWriteContext ctx, MdArrayMetric array) {
         MetricWriteContext labeled = ctx.withLabel("array", array.name())
                 .withLabel("level", array.level());

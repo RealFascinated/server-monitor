@@ -1,3 +1,4 @@
+import { SectionHeading } from "@/components/section-heading"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Bell, History, Users } from "lucide-react"
@@ -15,27 +16,17 @@ const RECENT_EVENT_COUNT = 5
 const MAX_FIRING_EVENTS = 50
 
 function Section({
-  icon: Icon,
+  icon,
   title,
-  description,
   children,
 }: {
   icon: typeof Bell
   title: string
-  description?: string
   children: React.ReactNode
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <Icon aria-hidden className="size-4 text-brand" />
-          {title}
-        </h2>
-        {description ? (
-          <p className="text-xs text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
+      <SectionHeading icon={icon} title={title} />
       {children}
     </div>
   )
@@ -109,11 +100,7 @@ function ServerAlertsView({ serverId }: { serverId: number }) {
       fallbackTitle="Alerts unavailable"
     >
       <div className="flex flex-col gap-6">
-        <Section
-          icon={Users}
-          title="Alert groups"
-          description="Alerts are configured on groups. This server inherits the alerts of every enabled group it is in."
-        >
+        <Section icon={Users} title="Alert groups">
           {memberOf.length > 0 ? (
             <ul className="flex flex-wrap gap-2">
               {memberOf.map((group) => (

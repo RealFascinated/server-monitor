@@ -1,5 +1,6 @@
 import { Pencil, Send, Trash2, Webhook } from "lucide-react"
 
+import { AlertsPage } from "@/components/alerts/alerts-page"
 import { DestinationDialog } from "@/components/alerts/destination-dialog"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { EmptyState } from "@/components/empty-state"
@@ -98,39 +99,34 @@ function AlertDestinationsView() {
   const { data, error, isPending } = useAlertDestinations()
 
   return (
-    <QueryStatusShell
-      error={error}
-      isPending={isPending}
-      loadingMessage="Loading destinations…"
-      fallbackMessage="Could not load alert destinations."
-      fallbackTitle="Destinations unavailable"
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            Where alerts are delivered. Each alert group sends all of its alerts
-            to one destination; groups without one still record history but
-            notify no one.
-          </p>
-          <DestinationDialog />
+    <AlertsPage actions={<DestinationDialog />}>
+      <QueryStatusShell
+        error={error}
+        isPending={isPending}
+        loadingMessage="Loading destinations…"
+        fallbackMessage="Could not load alert destinations."
+        fallbackTitle="Destinations unavailable"
+      >
+        <div className="flex flex-col gap-4">
+          {data && data.length > 0 ? (
+            <ul className="flex flex-col gap-3">
+              {data.map((destination) => (
+                <DestinationRow
+                  key={destination.id}
+                  destination={destination}
+                />
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              icon={Webhook}
+              title="No destinations yet"
+              description="Add a Discord webhook to get notified when an alert fires or recovers. The first one you add is attached to your existing groups."
+            />
+          )}
         </div>
-
-        {data && data.length > 0 ? (
-          <ul className="flex flex-col gap-3">
-            {data.map((destination) => (
-              <DestinationRow key={destination.id} destination={destination} />
-            ))}
-          </ul>
-        ) : (
-          <EmptyState
-            icon={Webhook}
-            title="No destinations yet"
-            description="Add a Discord webhook to get notified when an alert fires or recovers. The first one you add is attached to your existing groups."
-            action={<DestinationDialog />}
-          />
-        )}
-      </div>
-    </QueryStatusShell>
+      </QueryStatusShell>
+    </AlertsPage>
   )
 }
 

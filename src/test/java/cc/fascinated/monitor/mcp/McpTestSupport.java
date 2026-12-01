@@ -25,13 +25,9 @@ public final class McpTestSupport {
 
     /** Creates an API token through the REST API (session auth) and returns the raw token. */
     public String createToken(String sessionToken, String... scopes) throws Exception {
-        MvcResult result = this.mockMvc.perform(post("/v1/user/api-tokens")
-                        .header("Authorization", TestAuthSupport.bearer(sessionToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(this.objectMapper.writeValueAsString(Map.of("name", "test", "scopes", List.of(scopes)))))
-                .andExpect(status().isOk())
-                .andReturn();
-        return this.objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asString();
+        return new TestAuthSupport(this.mockMvc, this.objectMapper)
+                .createApiToken(sessionToken, Map.of("name", "test", "scopes", List.of(scopes)), 200)
+                .get("token").asString();
     }
 
     public MvcResult rpc(String apiToken, String method, Map<String, Object> params) throws Exception {

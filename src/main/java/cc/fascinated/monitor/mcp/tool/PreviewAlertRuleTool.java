@@ -1,15 +1,14 @@
 package cc.fascinated.monitor.mcp.tool;
 
-import cc.fascinated.monitor.alert.AlertPreviewService;
-import cc.fascinated.monitor.mcp.McpJson;
-import cc.fascinated.monitor.mcp.McpMetricCatalogService;
-import cc.fascinated.monitor.mcp.auth.McpAuth;
-import cc.fascinated.monitor.mcp.auth.RequiresScope;
+import cc.fascinated.monitor.alert.preview.AlertPreviewRequest;
+import cc.fascinated.monitor.alert.preview.AlertPreviewService;
 import cc.fascinated.monitor.mcp.dto.McpAlertPreview;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.user.ApiTokenScope;
-import cc.fascinated.monitor.model.dto.request.alert.AlertPreviewRequest;
-import cc.fascinated.monitor.model.persistance.UserRow;
+import cc.fascinated.monitor.mcp.support.McpAuth;
+import cc.fascinated.monitor.mcp.support.McpJson;
+import cc.fascinated.monitor.mcp.support.RequiresScope;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.user.UserRow;
+import cc.fascinated.monitor.user.token.ApiTokenScope;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -17,6 +16,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
+/** MCP tool that replays a draft rule against a server's real history. */
 @Component
 public class PreviewAlertRuleTool {
     private static final int DEFAULT_RANGE_HOURS = 24;
@@ -29,6 +29,7 @@ public class PreviewAlertRuleTool {
         this.previewService = previewService;
     }
 
+    /** Replays the rule and summarises what it would have done, without creating anything. */
     @RequiresScope(ApiTokenScope.ALERTS_READ)
     @McpTool(name = "preview_alert_rule", description = """
             Dry-runs a rule definition against one server's real history with the same engine live alerts use. \
@@ -51,7 +52,6 @@ public class PreviewAlertRuleTool {
             @McpToolParam(description = "Hours of history to replay, 1-168 (default 24)", required = false) Integer rangeHours
     ) {
         UserRow user = this.auth.require(context, ApiTokenScope.ALERTS_READ);
-        McpMetricCatalogService.requireAlertable(metric);
         return McpJson.write(McpAlertPreview.from(this.previewService.preview(user, new AlertPreviewRequest(serverId, metric, labels,
                 operator, threshold, recoveryThreshold, windowSeconds,
                 rangeHours == null ? DEFAULT_RANGE_HOURS : rangeHours))));

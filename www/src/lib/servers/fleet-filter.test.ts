@@ -22,7 +22,7 @@ function makeServer(
     createdAt: "2026-01-01T00:00:00Z",
     lastHeartbeat: null,
     role: "OWNER",
-    permissions: 0,
+    permissions: [],
     folderName: null,
     inventory: null,
     cpu: null,

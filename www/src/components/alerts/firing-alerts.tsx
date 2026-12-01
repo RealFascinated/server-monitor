@@ -12,6 +12,7 @@ import { SEVERITY_LABELS } from "@/lib/alerts/summary"
 import type { AlertSeverity } from "@/lib/api/user/alerts"
 import { alertEventsQueryOptions } from "@/lib/api/user/alerts.queries"
 import { formatDateWithRelative, formatRelativeTime } from "@/lib/formatter"
+import { SectionHeading } from "@/components/section-heading"
 import { cn } from "@/lib/utils"
 
 /** Enough for every firing alert an account realistically has; the page isn't paginated. */
@@ -130,12 +131,7 @@ function FiringAlerts() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-semibold text-base text-foreground">
-        Firing now{" "}
-        <span className="font-normal text-muted-foreground">
-          ({alerts.length})
-        </span>
-      </h2>
+      <SectionHeading title="Firing now" addon={`(${alerts.length})`} />
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         <div
           className={cn(

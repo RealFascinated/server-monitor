@@ -6,29 +6,35 @@ import lombok.RequiredArgsConstructor;
 
 import java.util.Map;
 
+/** Appends samples in Prometheus exposition format with one shared timestamp. */
 @RequiredArgsConstructor
 public final class PrometheusWriteContext {
     private final StringBuilder buffer;
     private final long epochSeconds;
 
+    /** Appends one gauge sample without extra labels. */
     public void gauge(String metricName, double value) {
         gauge(metricName, value, Map.of());
     }
 
+    /** Appends one gauge sample with the given labels. */
     public void gauge(String metricName, double value, Map<String, String> labels) {
         appendMetric(metricName, labels);
         appendSampleValue(value);
     }
 
+    /** Appends one counter sample without extra labels. */
     public void counter(String metricName, long value) {
         counter(metricName, value, Map.of());
     }
 
+    /** Appends one counter sample with the given labels. */
     public void counter(String metricName, long value, Map<String, String> labels) {
         appendMetric(metricName, labels);
         appendSampleValue(value);
     }
 
+    /** Appends a histogram as its buckets plus the sum and count samples. */
     public void histogram(String metricName, HistogramAccumulator histogram, Map<String, String> labels) {
         double[] buckets = histogram.buckets();
         for (int index = 0; index < buckets.length; index++) {

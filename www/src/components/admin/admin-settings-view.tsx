@@ -1,6 +1,6 @@
 import { AdminBooleanSetting } from "@/components/admin/setting/admin-boolean-setting"
 import { SettingsPageContent } from "@/components/settings/settings-page-content"
-import { SettingsSectionHeader } from "@/components/settings/settings-section-header"
+import { SectionHeading } from "@/components/section-heading"
 import type { AdminSettingResponse } from "@/lib/api/admin/settings"
 import { Settings } from "@/lib/settings"
 import { SETTINGS_TOOLTIPS } from "@/lib/tooltips/copy"
@@ -13,15 +13,11 @@ function AdminSettingsView({ settings }: AdminSettingsViewProps) {
   return (
     <SettingsPageContent>
       <section className="flex flex-col gap-3">
-        <SettingsSectionHeader
-          title="Authentication"
-          description="Control who can create new accounts."
-        />
+        <SectionHeading title="Authentication" />
         <AdminBooleanSetting
           settings={settings}
           definition={Settings.REGISTRATION_ENABLED}
           label="Allow registration"
-          description="When disabled, only existing users can sign in."
           tooltip={SETTINGS_TOOLTIPS.registrationEnabled}
         />
       </section>

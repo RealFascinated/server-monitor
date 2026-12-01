@@ -1,9 +1,7 @@
 package cc.fascinated.monitor.metrics.vm.query;
 
-import cc.fascinated.monitor.exception.impl.InternalServerException;
-import cc.fascinated.monitor.metrics.platform.collector.PlatformMetricsRecorder;
-import cc.fascinated.monitor.metrics.vm.VictoriaMetricsProperties;
-import cc.fascinated.monitor.util.Constants;
+import cc.fascinated.monitor.common.exception.impl.InternalServerException;
+import cc.fascinated.monitor.common.util.Constants;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -12,24 +10,25 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 
+/** Runs PromQL queries against VictoriaMetrics and records their latency and outcome. */
 @Component
 public class VictoriaMetricsQueryClient {
 
     private final VictoriaMetricsProperties properties;
     private final HttpClient httpClient;
-    private final PlatformMetricsRecorder platformMetricsRecorder;
+    private final VmCallObserver vmCallObserver;
 
     public VictoriaMetricsQueryClient(VictoriaMetricsProperties properties,
-                                      PlatformMetricsRecorder platformMetricsRecorder) {
+                                      VmCallObserver vmCallObserver) {
         this.properties = properties;
-        this.platformMetricsRecorder = platformMetricsRecorder;
+        this.vmCallObserver = vmCallObserver;
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(5))
+                .connectTimeout(properties.getConnectTimeout())
                 .build();
     }
 
+    /** Runs the query, timing it and recording whether it succeeded. */
     public VmQueryResponse execute(VictoriaMetricsQuery query) {
         long startedNanos = System.nanoTime();
         boolean success = false;
@@ -38,7 +37,7 @@ public class VictoriaMetricsQueryClient {
             success = true;
             return response;
         } finally {
-            this.platformMetricsRecorder.recordVmQuery((System.nanoTime() - startedNanos) / 1_000_000_000.0, success);
+            this.vmCallObserver.recordVmQuery((System.nanoTime() - startedNanos) / 1_000_000_000.0, success);
         }
     }
 
@@ -46,7 +45,7 @@ public class VictoriaMetricsQueryClient {
         URI uri = query.isRange() ? buildRangeUri(query) : buildInstantUri(query);
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(uri)
-                .timeout(Duration.ofSeconds(30))
+                .timeout(this.properties.getQueryTimeout())
                 .GET()
                 .build();
         try {

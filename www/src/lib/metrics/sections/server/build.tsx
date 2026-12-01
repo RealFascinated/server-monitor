@@ -70,7 +70,6 @@ function buildServerMetricSections(
   addChartSection(builder, {
     title: "Stall pressure",
     collapsedByDefault: true,
-    description: "Linux Pressure Stall Information",
     icon: Activity,
     charts: psiCharts(metrics.psi),
     timeGrid,

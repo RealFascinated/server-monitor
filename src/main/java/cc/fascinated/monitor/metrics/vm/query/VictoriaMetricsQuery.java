@@ -1,6 +1,6 @@
 package cc.fascinated.monitor.metrics.vm.query;
 
-import cc.fascinated.monitor.metrics.server.series.VmGaugeSeries;
+import cc.fascinated.monitor.metrics.shared.domain.MetricQueryWindow;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/** One query against VictoriaMetrics, either an instant lookup or a ranged series query. */
 @Getter
 @Accessors(fluent = true)
 public final class VictoriaMetricsQuery {
@@ -28,14 +29,26 @@ public final class VictoriaMetricsQuery {
         this.at = at;
     }
 
+    /** Starts building a query. */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /** Wraps a PromQL expression in a range query over {@code window}. */
+    public static VictoriaMetricsQuery range(String promql, MetricQueryWindow window) {
+        return builder()
+                .query(promql)
+                .from(window.from())
+                .to(window.to())
+                .step(window.step())
+                .build();
     }
 
     public boolean isRange() {
         return this.from != null && this.to != null;
     }
 
+    /** Step formatted as VictoriaMetrics expects: whole hours or minutes when possible, seconds otherwise. */
     public String stepParam() {
         return formatStep(this.step);
     }
@@ -51,96 +64,75 @@ public final class VictoriaMetricsQuery {
         return seconds + "s";
     }
 
+    /** Builds a query from a selection, a time range and a step, validating the combination when built. */
     public static final class Builder {
         private String rawQuery;
         private String metricName;
-        private Collection<? extends VmGaugeSeries> metrics;
         private final Map<String, String> labels = new LinkedHashMap<>();
         private final Map<String, String> regexLabels = new LinkedHashMap<>();
         private Instant from;
         private Instant to;
         private Duration step;
         private Instant at;
-        private int autoStepMaxPoints;
 
+        /** Sets a raw PromQL expression, replacing any metric selection. */
         public Builder query(String promql) {
             this.rawQuery = promql;
             this.metricName = null;
-            this.metrics = null;
             this.labels.clear();
             this.regexLabels.clear();
             return this;
         }
 
-        public Builder metric(VmGaugeSeries series) {
-            return metric(series.metricName());
-        }
-
+        /** Selects a single metric by name. */
         public Builder metric(String metricName) {
             this.rawQuery = null;
             this.metricName = metricName;
-            this.metrics = null;
             return this;
         }
 
-        public Builder metrics(Collection<? extends VmGaugeSeries> metrics) {
-            this.rawQuery = null;
-            this.metricName = null;
-            this.metrics = metrics;
-            return this;
-        }
-
+        /** Restricts the query to one server. */
         public Builder serverId(long serverId) {
             return label("server_id", Long.toString(serverId));
         }
 
+        /** Restricts the query to a set of servers by regex-matching their ids. */
         public Builder serverIds(Collection<Long> serverIds) {
             this.regexLabels.put("server_id", Promql.serverIdsRegex(serverIds));
             return this;
         }
 
+        /** Adds an exact label match to the selection. */
         public Builder label(String key, String value) {
             this.labels.put(key, value);
             return this;
         }
 
-        public Builder regexLabel(String key, String value) {
-            this.regexLabels.put(key, value);
-            return this;
-        }
-
+        /** Start of a range query. */
         public Builder from(Instant from) {
             this.from = from;
             return this;
         }
 
+        /** End of a range query. */
         public Builder to(Instant to) {
             this.to = to;
             return this;
         }
 
+        /** Resolution of a range query. */
         public Builder step(Duration step) {
             this.step = step;
             return this;
         }
 
+        /** Evaluation instant for an instant query. */
         public Builder at(Instant at) {
             this.at = at;
             return this;
         }
 
-        public Builder last(Duration duration) {
-            Instant now = Instant.now();
-            this.to = now;
-            this.from = now.minus(duration);
-            return this;
-        }
-
-        public Builder autoStep(int maxPoints) {
-            this.autoStepMaxPoints = maxPoints;
-            return this;
-        }
-
+        /** Validates the selection and produces the query. */
         public VictoriaMetricsQuery build() {
             String promql = resolvePromql();
             if (promql == null || promql.isBlank()) {
@@ -154,14 +146,13 @@ public final class VictoriaMetricsQuery {
             }
 
             if (hasFrom) {
-                Duration resolvedStep = resolveStep();
-                if (resolvedStep == null || resolvedStep.isZero() || resolvedStep.isNegative()) {
+                if (this.step == null || this.step.isZero() || this.step.isNegative()) {
                     throw new IllegalArgumentException("Range queries require a positive step");
                 }
                 if (!this.from.isBefore(this.to)) {
                     throw new IllegalArgumentException("from must be before to");
                 }
-                return new VictoriaMetricsQuery(promql, this.from, this.to, resolvedStep, null);
+                return new VictoriaMetricsQuery(promql, this.from, this.to, this.step, null);
             }
 
             Instant resolvedAt = this.at != null ? this.at : Instant.now();
@@ -171,10 +162,6 @@ public final class VictoriaMetricsQuery {
         private String resolvePromql() {
             if (this.rawQuery != null) {
                 return this.rawQuery;
-            }
-            if (this.metrics != null) {
-                List<String> names = this.metrics.stream().map(VmGaugeSeries::metricName).toList();
-                return Promql.vectorSelectorRegex(names, this.labels, this.regexLabels);
             }
             if (this.metricName == null) {
                 return null;
@@ -187,18 +174,6 @@ public final class VictoriaMetricsQuery {
                     this.labels,
                     this.regexLabels
             );
-        }
-
-        private Duration resolveStep() {
-            if (this.step != null) {
-                return this.step;
-            }
-            if (this.autoStepMaxPoints > 0 && this.from != null && this.to != null) {
-                long rangeSeconds = Duration.between(this.from, this.to).getSeconds();
-                long stepSeconds = Math.max(1, rangeSeconds / this.autoStepMaxPoints);
-                return Duration.ofSeconds(stepSeconds);
-            }
-            return null;
         }
     }
 }

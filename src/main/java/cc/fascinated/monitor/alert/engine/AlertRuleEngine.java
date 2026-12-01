@@ -1,11 +1,14 @@
 package cc.fascinated.monitor.alert.engine;
 
+import cc.fascinated.monitor.alert.model.RuleSpec;
+
 /**
  * The alert state machine, with no Spring or I/O so the live ingest sink and the preview endpoint
  * run exactly the same logic. States are OK and FIRING; the averaging window replaces a separate pending state.
  */
 public final class AlertRuleEngine {
 
+    /** Outcome of evaluating one sample against a series. */
     public enum Change {
         NONE,
         FIRED,
@@ -24,6 +27,9 @@ public final class AlertRuleEngine {
     private AlertRuleEngine() {
     }
 
+    /**
+     * Feeds one sample into a series' window and reports whether the alert fired, escalated, resolved or stayed put.
+     */
     public static Evaluation evaluate(RuleSpec rule, SeriesState state, long timestampSeconds, double value) {
         synchronized (state) {
             if (!state.add(timestampSeconds, value)) {

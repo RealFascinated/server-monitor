@@ -1,6 +1,5 @@
 package cc.fascinated.monitor.metrics.vm.query;
 
-import cc.fascinated.monitor.metrics.server.series.VmGaugeSeries;
 import lombok.experimental.UtilityClass;
 
 import java.util.Collection;
@@ -8,27 +7,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/** Helpers for building and escaping the PromQL selectors shared by queries and the write client. */
 @UtilityClass
 public class Promql {
-    public static String toCamelCase(String snakeCase) {
-        StringBuilder builder = new StringBuilder();
-        boolean capitalizeNext = false;
-        for (int i = 0; i < snakeCase.length(); i++) {
-            char c = snakeCase.charAt(i);
-            if (c == '_') {
-                capitalizeNext = true;
-                continue;
-            }
-            if (capitalizeNext) {
-                builder.append(Character.toUpperCase(c));
-                capitalizeNext = false;
-            } else {
-                builder.append(c);
-            }
-        }
-        return builder.toString();
-    }
-
+    /** Appends a label value to a selector, escaping backslashes and quotes so the match stays valid. */
     public static void appendEscapedLabelValue(StringBuilder builder, String value) {
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
@@ -39,29 +21,33 @@ public class Promql {
         }
     }
 
+    /** Alternation of server ids for a server_id regex label match. */
     public static String serverIdsRegex(Collection<Long> serverIds) {
         return serverIds.stream().map(String::valueOf).collect(Collectors.joining("|"));
     }
 
-    public static String metricNamesRegex(Collection<? extends VmGaugeSeries> metrics) {
-        return metrics.stream().map(VmGaugeSeries::metricName).collect(Collectors.joining("|"));
+    /**
+     * Selector for every series one server reported, so each single-server query formats the same
+     * label match: {@code {server_id="1"}}.
+     */
+    public static String serverSelector(long serverId) {
+        return "{server_id=\"%d\"}".formatted(serverId);
     }
 
-    public static String vectorSelector(String metricName, Map<String, String> labels) {
-        if (labels.isEmpty()) {
-            return metricName;
-        }
-        StringBuilder builder = new StringBuilder(metricName);
-        builder.append('{');
-        appendExactLabels(builder, labels);
-        builder.append('}');
-        return builder.toString();
+    /**
+     * One server's series minus every metric whose name matches the regex, letting a bulk dashboard
+     * lookup skip the names it never serves without listing all the ones it does.
+     */
+    public static String serverSelector(long serverId, String excludedMetricNamesRegex) {
+        return "{server_id=\"%d\",__name__!~\"%s\"}".formatted(serverId, excludedMetricNamesRegex);
     }
 
+    /** Selector matching any of the given metric names with only exact label matches. */
     public static String vectorSelectorRegex(Collection<String> metricNames, Map<String, String> exactLabels) {
         return vectorSelectorRegex(metricNames, exactLabels, Map.of());
     }
 
+    /** Selector matching any of the given metric names, plus exact and regex label matches. */
     public static String vectorSelectorRegex(
             Collection<String> metricNames,
             Map<String, String> exactLabels,
@@ -76,6 +62,7 @@ public class Promql {
         return builder.toString();
     }
 
+    /** Selector matching the metric-name regex, plus exact and regex label matches. */
     public static String vectorSelectorRegex(
             String metricNamesRegex,
             Map<String, String> exactLabels,

@@ -1,7 +1,8 @@
 package cc.fascinated.monitor.metrics.server.series;
 
-import cc.fascinated.monitor.metrics.vm.MetricWriteContext;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.AgentMetrics;
+import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
+import cc.fascinated.monitor.agent.payload.AgentMetrics;
+import cc.fascinated.monitor.metrics.server.model.VmGaugeSeries;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
@@ -33,6 +34,7 @@ public enum AgentSeries implements VmGaugeSeries {
         this.metricName = metricName;
     }
 
+    /** Writes one agent self-report sample, skipping fields the agent left out. */
     public static void write(MetricWriteContext ctx, AgentMetrics agent) {
         RSS_BYTES.writeNullable(ctx, agent.rssBytes());
         GOROUTINES.writeNullable(ctx, agent.goroutines());

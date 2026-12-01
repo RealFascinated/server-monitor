@@ -1,24 +1,24 @@
 export const ServerPermission = {
-  VIEW_SERVER: 1 << 0,
-  VIEW_METRICS: 1 << 1,
-  LIST_MEMBERS: 1 << 2,
-  LIST_INVITES: 1 << 3,
-  INVITE_MEMBERS: 1 << 4,
-  REMOVE_MEMBERS: 1 << 5,
-  REVOKE_INVITES: 1 << 6,
-  LEAVE_SERVER: 1 << 7,
-  RENAME_SERVER: 1 << 8,
-  DELETE_SERVER: 1 << 9,
-  ROTATE_INGEST_TOKEN: 1 << 10,
-  ASSIGN_FOLDER: 1 << 11,
+  VIEW_SERVER: "VIEW_SERVER",
+  VIEW_METRICS: "VIEW_METRICS",
+  LIST_MEMBERS: "LIST_MEMBERS",
+  LIST_INVITES: "LIST_INVITES",
+  INVITE_MEMBERS: "INVITE_MEMBERS",
+  REMOVE_MEMBERS: "REMOVE_MEMBERS",
+  REVOKE_INVITES: "REVOKE_INVITES",
+  LEAVE_SERVER: "LEAVE_SERVER",
+  RENAME_SERVER: "RENAME_SERVER",
+  DELETE_SERVER: "DELETE_SERVER",
+  ROTATE_INGEST_TOKEN: "ROTATE_INGEST_TOKEN",
+  ASSIGN_FOLDER: "ASSIGN_FOLDER",
 } as const
 
-export type ServerPermissionBit =
+export type ServerPermissionName =
   (typeof ServerPermission)[keyof typeof ServerPermission]
 
 export function hasPermission(
-  permissions: number,
-  bit: ServerPermissionBit
+  permissions: readonly ServerPermissionName[],
+  permission: ServerPermissionName
 ): boolean {
-  return (permissions & bit) !== 0
+  return permissions.includes(permission)
 }

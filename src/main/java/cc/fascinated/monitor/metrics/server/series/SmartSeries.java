@@ -1,17 +1,19 @@
 package cc.fascinated.monitor.metrics.server.series;
 
-import cc.fascinated.monitor.metrics.server.catalog.MetricFamily;
-import cc.fascinated.monitor.metrics.server.catalog.VmMetricFamily;
-import cc.fascinated.monitor.metrics.vm.MetricWriteContext;
-import cc.fascinated.monitor.model.dto.request.server.ingest.data.SmartMetric;
-import cc.fascinated.monitor.model.domain.alert.AlertInfo;
-import cc.fascinated.monitor.model.domain.alert.AlertOperator;
-import cc.fascinated.monitor.model.domain.alert.AlertSeverity;
-import cc.fascinated.monitor.model.domain.alert.AlertUnit;
-import org.jetbrains.annotations.Nullable;
+import cc.fascinated.monitor.metrics.shared.domain.AlertInfo;
+import cc.fascinated.monitor.metrics.shared.domain.AlertOperator;
+import cc.fascinated.monitor.metrics.shared.domain.AlertSeverity;
+import cc.fascinated.monitor.metrics.shared.domain.AlertUnit;
+import cc.fascinated.monitor.metrics.server.model.MetricFamily;
+import cc.fascinated.monitor.metrics.server.model.VmMetricDescriptor;
+import cc.fascinated.monitor.metrics.server.model.VmMetricFamily;
+import cc.fascinated.monitor.metrics.vm.write.MetricWriteContext;
+import cc.fascinated.monitor.agent.payload.SmartMetric;
 import lombok.Getter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.Nullable;
 
+/** S.M.A.R.T. health, temperature and failure indicators per drive. */
 @Getter
 @Accessors(fluent = true)
 public enum SmartSeries implements VmMetricFamily {
@@ -50,29 +52,17 @@ public enum SmartSeries implements VmMetricFamily {
     DATA_WRITTEN_BYTES("monitor_smart_data_written_bytes"),
     DATA_READ_BYTES("monitor_smart_data_read_bytes");
 
-    private final String metricName;
-    @Nullable
-    private final AlertInfo alertInfo;
+    private final VmMetricDescriptor descriptor;
 
     SmartSeries(String metricName) {
         this(metricName, null);
     }
 
     SmartSeries(String metricName, @Nullable AlertInfo alertInfo) {
-        this.metricName = metricName;
-        this.alertInfo = alertInfo;
+        this.descriptor = new VmMetricDescriptor(metricName, alertInfo, MetricFamily.SMART, "monitor_smart_");
     }
 
-    @Override
-    public MetricFamily metricFamily() {
-        return MetricFamily.SMART;
-    }
-
-    @Override
-    public String metricPrefix() {
-        return "monitor_smart_";
-    }
-
+    /** Writes one drive's S.M.A.R.T. gauges under its device and model labels. */
     public static void write(MetricWriteContext ctx, SmartMetric disk) {
         MetricWriteContext labeled = ctx.withLabel("device", disk.device()).withLabel("model", disk.model());
         HEALTH_PASSED.writeNullable(labeled, disk.healthPassed() == null ? null : (disk.healthPassed() ? 1L : 0L));

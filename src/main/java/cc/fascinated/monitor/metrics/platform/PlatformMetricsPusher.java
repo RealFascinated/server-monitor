@@ -1,43 +1,39 @@
 package cc.fascinated.monitor.metrics.platform;
 
-import cc.fascinated.monitor.metrics.platform.collector.FleetMetricsCollector;
-import cc.fascinated.monitor.metrics.platform.collector.JvmMetricsCollector;
+import cc.fascinated.monitor.metrics.platform.collector.PlatformMetricsCollector;
 import cc.fascinated.monitor.metrics.platform.collector.PlatformMetricsRecorder;
-import cc.fascinated.monitor.metrics.platform.collector.VmStorageMetricsCollector;
-import cc.fascinated.monitor.metrics.vm.write.PrometheusWriteContext;
 import cc.fascinated.monitor.metrics.vm.VictoriaMetricsWriteClient;
+import cc.fascinated.monitor.metrics.vm.write.PrometheusWriteContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.List;
 
+/** Collects the platform's own metrics and pushes them to VictoriaMetrics in one batch. */
 @Component
 @Slf4j
 public class PlatformMetricsPusher {
-    private final FleetMetricsCollector fleetMetricsCollector;
-    private final JvmMetricsCollector jvmMetricsCollector;
-    private final VmStorageMetricsCollector vmStorageMetricsCollector;
+    private final List<PlatformMetricsCollector> collectors;
     private final PlatformMetricsRecorder platformMetricsRecorder;
     private final VictoriaMetricsWriteClient victoriaMetricsWriteClient;
 
-    public PlatformMetricsPusher(FleetMetricsCollector fleetMetricsCollector, JvmMetricsCollector jvmMetricsCollector,
-                                 VmStorageMetricsCollector vmStorageMetricsCollector,
+    public PlatformMetricsPusher(List<PlatformMetricsCollector> collectors,
                                  PlatformMetricsRecorder platformMetricsRecorder,
                                  VictoriaMetricsWriteClient victoriaMetricsWriteClient) {
-        this.fleetMetricsCollector = fleetMetricsCollector;
-        this.jvmMetricsCollector = jvmMetricsCollector;
-        this.vmStorageMetricsCollector = vmStorageMetricsCollector;
+        this.collectors = collectors;
         this.platformMetricsRecorder = platformMetricsRecorder;
         this.victoriaMetricsWriteClient = victoriaMetricsWriteClient;
     }
 
+    /** Builds one payload from every collector and flushes it, logging instead of throwing when the write fails. */
     public void push() {
         long epochSeconds = Instant.now().getEpochSecond();
         StringBuilder buffer = new StringBuilder();
         PrometheusWriteContext ctx = new PrometheusWriteContext(buffer, epochSeconds);
-        this.fleetMetricsCollector.write(ctx);
-        this.jvmMetricsCollector.write(ctx);
-        this.vmStorageMetricsCollector.write(ctx);
+        for (PlatformMetricsCollector collector : this.collectors) {
+            collector.write(ctx);
+        }
         this.platformMetricsRecorder.writeCountersAndHistograms(ctx);
         if (buffer.isEmpty()) {
             return;

@@ -1,7 +1,7 @@
 package cc.fascinated.monitor.config;
 
+import cc.fascinated.monitor.common.mail.MonitorMailProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -9,8 +9,8 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 import java.util.Properties;
 
+/** Builds the SMTP sender used for outgoing mail, only when mail is enabled. */
 @Configuration
-@EnableConfigurationProperties(MonitorMailProperties.class)
 public class MailConfig {
     @Bean
     @ConditionalOnProperty(prefix = "monitor.mail", name = "enabled", havingValue = "true")

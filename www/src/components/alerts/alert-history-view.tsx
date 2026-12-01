@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { AlertsPage } from "@/components/alerts/alerts-page"
 import { History } from "lucide-react"
 
 import { AlertEventsTable } from "@/components/alerts/alert-events-table"
@@ -80,92 +81,94 @@ function AlertHistoryView({
   }
 
   return (
-    <QueryStatusShell
-      error={error}
-      isPending={isPending}
-      loadingMessage="Loading history…"
-      fallbackMessage="Could not load alert history."
-      fallbackTitle="History unavailable"
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">
-            Every time one of your alerts fired, on any server.
-          </p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <FilterSelect
-              label="Status"
-              value={filters.state ?? ALL}
-              allLabel="Any status"
-              options={[
-                { value: "firing", label: "Firing" },
-                { value: "resolved", label: "Resolved" },
-              ]}
-              onChange={(value) =>
-                onFiltersChange({
-                  ...filters,
-                  state: value === ALL ? undefined : (value as AlertEventState),
-                })
-              }
-            />
-            <FilterSelect
-              label="Group"
-              value={filters.groupId == null ? ALL : String(filters.groupId)}
-              allLabel="Any group"
-              options={(groups.data ?? []).map((group) => ({
-                value: String(group.id),
-                label: group.name,
-              }))}
-              onChange={(value) =>
-                onFiltersChange({
-                  ...filters,
-                  groupId: numberOrUndefined(value),
-                })
-              }
-            />
-            <FilterSelect
-              label="Server"
-              value={filters.serverId == null ? ALL : String(filters.serverId)}
-              allLabel="Any server"
-              options={(servers.data ?? []).map((server) => ({
-                value: String(server.serverId),
-                label: server.serverName,
-              }))}
-              onChange={(value) =>
-                onFiltersChange({
-                  ...filters,
-                  serverId: numberOrUndefined(value),
-                })
-              }
-            />
+    <AlertsPage>
+      <QueryStatusShell
+        error={error}
+        isPending={isPending}
+        loadingMessage="Loading history…"
+        fallbackMessage="Could not load alert history."
+        fallbackTitle="History unavailable"
+      >
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <FilterSelect
+                label="Status"
+                value={filters.state ?? ALL}
+                allLabel="Any status"
+                options={[
+                  { value: "firing", label: "Firing" },
+                  { value: "resolved", label: "Resolved" },
+                ]}
+                onChange={(value) =>
+                  onFiltersChange({
+                    ...filters,
+                    state:
+                      value === ALL ? undefined : (value as AlertEventState),
+                  })
+                }
+              />
+              <FilterSelect
+                label="Group"
+                value={filters.groupId == null ? ALL : String(filters.groupId)}
+                allLabel="Any group"
+                options={(groups.data ?? []).map((group) => ({
+                  value: String(group.id),
+                  label: group.name,
+                }))}
+                onChange={(value) =>
+                  onFiltersChange({
+                    ...filters,
+                    groupId: numberOrUndefined(value),
+                  })
+                }
+              />
+              <FilterSelect
+                label="Server"
+                value={
+                  filters.serverId == null ? ALL : String(filters.serverId)
+                }
+                allLabel="Any server"
+                options={(servers.data ?? []).map((server) => ({
+                  value: String(server.serverId),
+                  label: server.serverName,
+                }))}
+                onChange={(value) =>
+                  onFiltersChange({
+                    ...filters,
+                    serverId: numberOrUndefined(value),
+                  })
+                }
+              />
+            </div>
           </div>
-        </div>
 
-        {data && data.items.length > 0 ? (
-          <>
-            <AlertEventsTable events={data.items} />
-            <Pagination
-              page={data}
-              currentPage={pagination.page}
-              pageSize={pagination.count}
-              onPageChange={onPageChange}
-              onPageSizeChange={onPageSizeChange}
-              itemLabel="event"
+          {data && data.items.length > 0 ? (
+            <>
+              <AlertEventsTable events={data.items} />
+              <Pagination
+                page={data}
+                currentPage={pagination.page}
+                pageSize={pagination.count}
+                onPageChange={onPageChange}
+                onPageSizeChange={onPageSizeChange}
+                itemLabel="event"
+              />
+            </>
+          ) : (
+            <EmptyState
+              icon={History}
+              title="No alert events"
+              description={
+                filtered
+                  ? "No events match these filters."
+                  : "When an alert fires it will show up here, along with when it recovered."
+              }
             />
-          </>
-        ) : (
-          <EmptyState
-            icon={History}
-            title="No alert events"
-            description={
-              filtered
-                ? "No events match these filters."
-                : "When an alert fires it will show up here, along with when it recovered."
-            }
-          />
-        )}
-      </div>
-    </QueryStatusShell>
+          )}
+        </div>
+      </QueryStatusShell>
+    </AlertsPage>
   )
 }
 

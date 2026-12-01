@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { ChevronDown } from "lucide-react"
+import { Bell, ChevronDown } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { AlertPreviewChart } from "@/components/alerts/alert-preview-chart"
 import { ChoiceChips } from "@/components/alerts/choice-chips"
 import { MetricPicker } from "@/components/alerts/metric-picker"
-import { Breadcrumb } from "@/components/breadcrumb"
+import { PageHeader } from "@/components/page-header"
 import { CollapsiblePanel } from "@/components/collapsible-panel"
 import { FormFieldError } from "@/components/form-field-error"
 import { Spinner } from "@/components/spinner"
@@ -67,16 +67,14 @@ const WINDOW_CHOICES = WINDOW_OPTIONS.map(({ value, label }) => ({
 function Step({
   number,
   title,
-  description,
   children,
 }: {
   number: number
   title: string
-  description?: string
   children: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5">
+    <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4">
       <div className="flex items-start gap-3">
         <span
           aria-hidden
@@ -84,12 +82,7 @@ function Step({
         >
           {number}
         </span>
-        <div className="flex flex-col gap-0.5">
-          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-          {description ? (
-            <p className="text-xs text-muted-foreground">{description}</p>
-          ) : null}
-        </div>
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       </div>
       <div className="flex flex-col gap-4 sm:pl-9">{children}</div>
     </div>
@@ -316,31 +309,24 @@ function AlertBuilder({
   )?.label
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <Breadcrumb
-          items={[
-            { label: "Groups", to: "/alerts/groups" },
-            {
-              label: group.name,
-              to: "/alerts/groups/$groupId",
-              params: { groupId: String(group.id) },
-            },
-            { label: rule ? "Edit alert" : "New alert", current: true },
-          ]}
-        />
-        <h2 className="text-xl font-semibold text-foreground">
-          {rule ? "Edit alert" : "New alert"}
-        </h2>
-      </div>
+    <form onSubmit={handleSubmit} className="flex flex-col">
+      <PageHeader
+        breadcrumb={[
+          { label: "Alerts", to: "/alerts/groups" },
+          {
+            label: group.name,
+            to: "/alerts/groups/$groupId",
+            params: { groupId: String(group.id) },
+          },
+          { label: rule ? "Edit alert" : "New alert", current: true },
+        ]}
+        icon={Bell}
+        title={rule ? "Edit alert" : "New alert"}
+      />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="flex flex-col gap-5">
-          <Step
-            number={1}
-            title="What to watch"
-            description="Pick the metric this alert checks on every server in the group."
-          >
+          <Step number={1} title="What to watch">
             <Field
               label="Metric"
               error={showErrors ? errors.metric : undefined}
@@ -365,15 +351,7 @@ function AlertBuilder({
             ) : null}
           </Step>
 
-          <Step
-            number={2}
-            title="When to alert"
-            description={
-              isState
-                ? "This metric is either healthy or not, so there is nothing to tune."
-                : "The alert fires when the condition holds and resolves when it stops."
-            }
-          >
+          <Step number={2} title="When to alert">
             {isState ? (
               <p className="rounded-md bg-muted px-3 py-2 text-sm text-foreground">
                 Fires as soon as <strong>{metric?.label}</strong> reports
@@ -488,11 +466,7 @@ function AlertBuilder({
             )}
           </Step>
 
-          <Step
-            number={3}
-            title="Name it"
-            description="Alerts are sent to the destination chosen on the group."
-          >
+          <Step number={3} title="Name it">
             <Field
               label="Name (optional)"
               htmlFor="alert-name"
@@ -519,7 +493,7 @@ function AlertBuilder({
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-4">
-          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
             <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Summary
             </h3>
@@ -565,7 +539,7 @@ function AlertBuilder({
             </ul>
           </div>
 
-          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
             <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Preview
             </h3>

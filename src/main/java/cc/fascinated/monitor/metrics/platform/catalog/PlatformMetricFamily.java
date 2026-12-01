@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 
+/** Every metric the platform records about itself, with its name, section and label names. */
 @Getter
 @Accessors(fluent = true)
 public enum PlatformMetricFamily {
@@ -69,6 +70,8 @@ public enum PlatformMetricFamily {
     ALERT_NOTIFICATIONS_TOTAL("monitor_platform_alert_notifications_total", PlatformSection.ALERTS, true, "status"),
     ALERT_DROPPED_TOTAL("monitor_platform_alert_dropped_total", PlatformSection.ALERTS, false);
 
+    private static final String METRIC_PREFIX = "monitor_platform_";
+
     private final String metricName;
     private final PlatformSection section;
     private final boolean labeled;
@@ -89,17 +92,6 @@ public enum PlatformMetricFamily {
         this.labeled = labeled;
         this.histogram = histogram;
         this.labelNames = labelNames;
-    }
-
-    public List<String> rangeQueries() {
-        String fleetQuery = fleetAggregateQuery(null);
-        if (fleetQuery != null) {
-            return List.of(fleetQuery);
-        }
-        if (!this.histogram) {
-            return List.of(this.metricName);
-        }
-        return List.of(this.metricName + "_count", this.metricName + "_sum");
     }
 
     /**
@@ -123,9 +115,10 @@ public enum PlatformMetricFamily {
         if (this.histogram) {
             return List.of(histogramAverageRate(this.metricName, rateWindow));
         }
-        return this.rangeQueries();
+        return List.of(this.metricName);
     }
 
+    /** True when this family is a counter rather than a gauge, deciding how it is written out. */
     public boolean counter() {
         return switch (this) {
             case INGESTS_TOTAL, INGEST_AUTH_FAILURES_TOTAL, INGEST_BACKFILLED_SAMPLES_TOTAL, INGEST_REJECTED_SAMPLES_TOTAL,
@@ -171,11 +164,15 @@ public enum PlatformMetricFamily {
         return "(" + sumRate + ") / (" + countRate + ")";
     }
 
+    /** Families that belong to one dashboard section, in declaration order. */
     public static List<PlatformMetricFamily> forSection(PlatformSection section) {
         return Arrays.stream(values()).filter(family -> family.section == section).toList();
     }
 
-    public String rangeQuery() {
-        return this.metricName;
+    /**
+     * Prefix every platform metric name starts with, so callers can derive the JSON field name from it.
+     */
+    public static String metricPrefix() {
+        return METRIC_PREFIX;
     }
 }

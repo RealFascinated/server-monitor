@@ -72,7 +72,6 @@ function ApiTokensSection() {
   return (
     <AccountCard
       title="API tokens"
-      description="Let MCP clients such as Claude Code read your servers and manage alerts."
       action={
         !tokensQuery.error && !tokensQuery.isPending ? (
           <CreateApiTokenDialog />

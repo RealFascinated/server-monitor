@@ -263,7 +263,7 @@
   }
 
   h4 {
-    @apply text-base font-semibold text-foreground;
+    @apply font-semibold text-base text-foreground;
   }
 
   section {
@@ -319,6 +319,12 @@
       inset 0 0 0 1px var(--input-border);
     outline: none;
     transition: box-shadow 150ms;
+  }
+
+  @media (max-width: 639px) {
+    .monitor-input {
+      height: 2.5rem;
+    }
   }
 
   .monitor-input::placeholder {
