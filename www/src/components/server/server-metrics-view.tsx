@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
+import { RefreshCw } from "lucide-react"
 import { useEffect, useMemo } from "react"
 
 import { Callout } from "@/components/callout"
@@ -21,6 +22,7 @@ import { formatMetricTimeWindowDescription } from "@/lib/metrics/time-window"
 import type { MetricTimeWindow } from "@/lib/metrics/time-window"
 import { useTemperatureUnit } from "@/hooks/use-temperature-unit"
 import { buildServerMetricSections } from "@/lib/metrics/sections/server/build"
+import { getLatestValue } from "@/lib/metrics/series"
 import { buildMetricsTimeGrid } from "@/lib/metrics/timestamps"
 
 type ServerMetricsViewProps = {
@@ -92,7 +94,8 @@ function ServerMetricsView({
 
   const rangeLabel = formatMetricTimeWindowDescription(timeWindow)
   const hasCurrentMetrics = serverOverviewHasData(server)
-  const showOverviewStats = hasCurrentMetrics || metrics.host?.rebootRequired != null
+  const rebootRequired =
+    (getLatestValue(metrics.host?.rebootRequired) ?? 0) >= 0.5
 
   return (
     <div className="flex flex-col gap-6">
@@ -112,12 +115,16 @@ function ServerMetricsView({
           </p>
         </Callout>
       ) : null}
-      {showOverviewStats ? (
-        <ServerOverviewStats
-          serverId={metrics.id}
-          rebootRequired={metrics.host?.rebootRequired}
-        />
+      {rebootRequired ? (
+        <p
+          role="status"
+          className="flex w-fit max-w-full items-center gap-2 rounded-md border border-warning-300 bg-warning-50 px-2.5 py-1 text-sm font-medium text-warning-800 dark:border-warning-800 dark:bg-warning-900/30 dark:text-warning-300"
+        >
+          <RefreshCw className="size-3.5 shrink-0" aria-hidden />
+          Reboot required to finish updating
+        </p>
       ) : null}
+      {hasCurrentMetrics ? <ServerOverviewStats serverId={metrics.id} /> : null}
       {sections.length > 0 ? (
         <MetricsChartAnnotationsProvider spans={incidentSpans}>
           {incidentSpans.length > 0 ? (

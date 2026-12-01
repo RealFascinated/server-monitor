@@ -3,9 +3,9 @@ import { KeyRound, Trash2 } from "lucide-react"
 
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { QueryStatusShell } from "@/components/query-status-shell"
-import { SettingsSubsectionHeader } from "@/components/settings/settings-subsection-header"
 import { SimpleTooltip } from "@/components/simple-tooltip"
 import { Button } from "@/components/ui/button"
+import { AccountCard } from "@/components/user/account-section"
 import { CreateApiTokenDialog } from "@/components/user/create-api-token-dialog"
 import { revokeApiToken } from "@/lib/api/user/api-tokens"
 import type { ApiToken } from "@/lib/api/user/api-tokens"
@@ -70,17 +70,15 @@ function ApiTokensSection() {
   const tokens = tokensQuery.data ?? []
 
   return (
-    <div className="flex flex-col gap-3">
-      <SettingsSubsectionHeader
-        title="API tokens"
-        description="Let MCP clients such as Claude Code read your servers and manage alerts."
-        action={
-          !tokensQuery.error && !tokensQuery.isPending ? (
-            <CreateApiTokenDialog />
-          ) : null
-        }
-      />
-
+    <AccountCard
+      title="API tokens"
+      description="Let MCP clients such as Claude Code read your servers and manage alerts."
+      action={
+        !tokensQuery.error && !tokensQuery.isPending ? (
+          <CreateApiTokenDialog />
+        ) : null
+      }
+    >
       <QueryStatusShell
         error={tokensQuery.error}
         isPending={tokensQuery.isPending}
@@ -89,15 +87,15 @@ function ApiTokensSection() {
         fallbackTitle="Could not load tokens"
       >
         {tokens.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-muted/30 px-4 py-6 text-center">
-            <p className="text-sm text-muted-foreground">No API tokens.</p>
-          </div>
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+            No API tokens.
+          </p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col divide-y divide-border">
             {tokens.map((token) => (
               <li
                 key={token.id}
-                className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5"
+                className="flex items-center gap-3 px-4 py-2.5"
               >
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground">
                   <KeyRound className="size-4" />
@@ -126,7 +124,7 @@ function ApiTokensSection() {
           </ul>
         )}
       </QueryStatusShell>
-    </div>
+    </AccountCard>
   )
 }
 

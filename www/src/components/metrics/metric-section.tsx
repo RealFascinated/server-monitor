@@ -1,7 +1,12 @@
 import type { LucideIcon } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { memo } from "react"
 import type { ReactNode } from "react"
 
+import {
+  setMetricSectionExpanded,
+  useMetricSectionExpanded,
+} from "@/lib/metrics/sections/expansion"
 import { cn } from "@/lib/utils"
 
 type MetricSectionProps = {
@@ -10,6 +15,7 @@ type MetricSectionProps = {
   sectionKind?: string
   icon: LucideIcon
   description?: string
+  collapsedByDefault?: boolean
   render: () => ReactNode
 }
 
@@ -19,8 +25,11 @@ function MetricSection({
   sectionKind,
   icon: Icon,
   description,
+  collapsedByDefault = false,
   render,
 }: MetricSectionProps) {
+  const expanded = useMetricSectionExpanded(id, !collapsedByDefault)
+
   return (
     <section
       data-section-id={id}
@@ -30,6 +39,23 @@ function MetricSection({
     >
       <div className="flex flex-col gap-1 border-b border-border pb-2">
         <div className="flex items-center gap-2.5">
+          {collapsedByDefault ? (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-label={`${expanded ? "Collapse" : "Expand"} ${title}`}
+              onClick={() => setMetricSectionExpanded(id, !expanded)}
+              className="-ml-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <ChevronRight
+                className={cn(
+                  "size-4 transition-transform",
+                  expanded && "rotate-90"
+                )}
+                aria-hidden
+              />
+            </button>
+          ) : null}
           <h2 className="flex items-center gap-2 text-lg text-foreground">
             <Icon
               className="size-4 shrink-0 text-muted-foreground"
@@ -57,7 +83,7 @@ function MetricSection({
           <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}
       </div>
-      <div className="w-full">{render()}</div>
+      {expanded ? <div className="w-full">{render()}</div> : null}
     </section>
   )
 }

@@ -55,6 +55,7 @@ function MetricsView({
                 sectionKind={section.sectionKind}
                 icon={section.icon}
                 description={section.description}
+                collapsedByDefault={section.collapsedByDefault}
                 render={section.render}
               />
             ))}

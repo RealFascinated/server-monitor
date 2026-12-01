@@ -11,7 +11,11 @@ import {
 } from "@/lib/auth/validation"
 import { toastMutationError, toastSuccess } from "@/lib/toast"
 
-function ChangePasswordForm() {
+type ChangePasswordFormProps = {
+  onSuccess?: () => void
+}
+
+function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -27,6 +31,7 @@ function ChangePasswordForm() {
       setNewPassword("")
       setConfirmPassword("")
       clearFieldErrors()
+      onSuccess?.()
     },
     onError: (error) => {
       toastMutationError("Could not change password", error, "Request failed")

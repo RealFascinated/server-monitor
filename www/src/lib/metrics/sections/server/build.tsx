@@ -69,6 +69,7 @@ function buildServerMetricSections(
 
   addChartSection(builder, {
     title: "Stall pressure",
+    collapsedByDefault: true,
     description: "Linux Pressure Stall Information",
     icon: Activity,
     charts: psiCharts(metrics.psi),
@@ -77,6 +78,7 @@ function buildServerMetricSections(
 
   addChartSection(builder, {
     title: "System",
+    collapsedByDefault: true,
     icon: Gauge,
     charts: hostSystemCharts(host),
     timeGrid,
@@ -143,6 +145,7 @@ function buildServerMetricSections(
 
       addChartSection(group, {
         title: "TCP quality",
+        collapsedByDefault: true,
         icon: Cable,
         charts: hostTcpQualityCharts(host),
         timeGrid,
@@ -150,6 +153,7 @@ function buildServerMetricSections(
 
       addChartSection(group, {
         title: "Connection tracking",
+        collapsedByDefault: true,
         icon: Network,
         charts: hostConntrackCharts(host),
         timeGrid,

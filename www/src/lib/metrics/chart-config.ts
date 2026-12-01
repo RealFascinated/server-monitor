@@ -13,6 +13,8 @@ type TooltipSortEntry = {
 type MetricChartConfig = {
   title: string
   description?: string
+  /** Deep-dive chart shown only after the section's advanced panel is opened. */
+  advanced?: boolean
   series: ChartSeries[]
   valueFormatter?: (value: number) => string
   seriesFormatters?: ((value: number) => string)[]

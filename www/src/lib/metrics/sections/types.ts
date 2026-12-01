@@ -11,6 +11,8 @@ type MetricsSectionLeaf = {
   navPercentTooltip?: string
   icon: LucideIcon
   description?: string
+  /** Render the section as a collapsible body that starts closed. */
+  collapsedByDefault?: boolean
   render: () => ReactNode
 }
 
@@ -31,15 +33,9 @@ function isMetricsSectionGroup(
   return node.kind === "group"
 }
 
-function isMetricsSectionLeaf(
-  node: MetricsSectionNode
-): node is MetricsSectionLeaf {
-  return node.kind === "leaf"
-}
-
 function metricsSectionNavLabel(section: MetricsSectionLeaf): string {
   return section.navLabel ?? section.title
 }
 
 export type { MetricsSectionGroup, MetricsSectionLeaf, MetricsSectionNode }
-export { isMetricsSectionGroup, isMetricsSectionLeaf, metricsSectionNavLabel }
+export { isMetricsSectionGroup, metricsSectionNavLabel }

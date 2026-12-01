@@ -3,15 +3,16 @@ import { Link } from "@tanstack/react-router"
 import { Bell, History, Users } from "lucide-react"
 
 import { AlertEventsTable } from "@/components/alerts/alert-events-table"
-import { AlertRulesTable } from "@/components/alerts/alert-rules-table"
 import { EmptyState } from "@/components/empty-state"
 import { QueryStatusShell } from "@/components/query-status-shell"
+import { ServerAlertRules } from "@/components/server/server-alert-rules"
 import { Button } from "@/components/ui/button"
 import { useAlertGroups } from "@/hooks/use-alert-groups"
 import { useAlertRules } from "@/hooks/use-alert-rules"
 import { alertEventsQueryOptions } from "@/lib/api/user/alerts.queries"
 
 const RECENT_EVENT_COUNT = 5
+const MAX_FIRING_EVENTS = 50
 
 function Section({
   icon: Icon,
@@ -75,6 +76,20 @@ function ServerRecentActivity({ serverId }: { serverId: number }) {
 function ServerAlertsView({ serverId }: { serverId: number }) {
   const groups = useAlertGroups()
   const rules = useAlertRules()
+  // A rule's own firing count spans every server in its group, so this server's state is read from
+  // its events instead; the account-wide list only names the other servers firing the same rule.
+  const ownFiring = useQuery(
+    alertEventsQueryOptions(
+      { page: 1, count: MAX_FIRING_EVENTS },
+      { serverId, state: "firing" }
+    )
+  )
+  const allFiring = useQuery(
+    alertEventsQueryOptions(
+      { page: 1, count: MAX_FIRING_EVENTS },
+      { state: "firing" }
+    )
+  )
 
   const memberOf =
     groups.data?.filter((group) =>
@@ -87,8 +102,8 @@ function ServerAlertsView({ serverId }: { serverId: number }) {
 
   return (
     <QueryStatusShell
-      error={groups.error ?? rules.error}
-      isPending={groups.isPending || rules.isPending}
+      error={groups.error ?? rules.error ?? ownFiring.error}
+      isPending={groups.isPending || rules.isPending || ownFiring.isPending}
       loadingMessage="Loading alerts…"
       fallbackMessage="Could not load alerts."
       fallbackTitle="Alerts unavailable"
@@ -130,7 +145,12 @@ function ServerAlertsView({ serverId }: { serverId: number }) {
 
         <Section icon={Bell} title="Inherited alerts">
           {inherited && inherited.length > 0 ? (
-            <AlertRulesTable rules={inherited} readOnly />
+            <ServerAlertRules
+              rules={inherited}
+              ownFiring={ownFiring.data?.items ?? []}
+              allFiring={allFiring.data?.items ?? []}
+              serverId={serverId}
+            />
           ) : (
             <EmptyState
               icon={Bell}

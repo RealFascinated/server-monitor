@@ -8,10 +8,11 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { FolderKanban, Pencil, Trash2 } from "lucide-react"
 import { useMemo } from "react"
 
-import { AlertOverviewCards } from "@/components/alerts/alert-overview-cards"
+import { FiringAlerts } from "@/components/alerts/firing-alerts"
 import { GroupDestination } from "@/components/alerts/group-destination"
 import { GroupDialog } from "@/components/alerts/group-dialog"
 import { GroupEnabledToggle } from "@/components/alerts/group-enabled-toggle"
+import { SimpleTooltip } from "@/components/simple-tooltip"
 import { Callout } from "@/components/callout"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { EmptyState } from "@/components/empty-state"
@@ -21,34 +22,24 @@ import { DataTable } from "@/components/ui/data-table"
 import { TableCell, TableRow } from "@/components/ui/table"
 import { useAlertGroups, useDeleteAlertGroup } from "@/hooks/use-alert-groups"
 import { useUserServers } from "@/hooks/use-user-servers"
-import { computeAlertOverview } from "@/lib/alerts/overview"
+import { findUncoveredServers } from "@/lib/alerts/overview"
 import type { AlertGroup } from "@/lib/api/user/alerts"
 import { cn } from "@/lib/utils"
 
-const MAX_SERVER_CHIPS = 3
-
-function ServerChips({ group }: { group: AlertGroup }) {
+function ServerCount({ group }: { group: AlertGroup }) {
   if (group.servers.length === 0) {
     return <span className="text-muted-foreground">No servers</span>
   }
 
-  const shown = group.servers.slice(0, MAX_SERVER_CHIPS)
-  const hidden = group.servers.length - shown.length
-
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {shown.map((server) => (
-        <span
-          key={server.id}
-          className="rounded-full border border-border bg-background px-2 py-0.5 text-xs"
-        >
-          {server.name}
-        </span>
-      ))}
-      {hidden > 0 ? (
-        <span className="text-xs text-muted-foreground">+{hidden} more</span>
-      ) : null}
-    </div>
+    <SimpleTooltip
+      content={group.servers.map((server) => server.name).join(", ")}
+    >
+      <span className="tooltip-hint">
+        {group.servers.length}{" "}
+        {group.servers.length === 1 ? "server" : "servers"}
+      </span>
+    </SimpleTooltip>
   )
 }
 
@@ -80,7 +71,7 @@ function GroupActions({ group }: { group: AlertGroup }) {
 
   return (
     <div
-      className="flex items-center justify-end gap-1"
+      className="flex items-center justify-end gap-1 md:w-32"
       onClick={(event) => event.stopPropagation()}
     >
       <GroupEnabledToggle group={group} />
@@ -97,7 +88,18 @@ function GroupActions({ group }: { group: AlertGroup }) {
           </Button>
         }
       />
-      {group.defaultGroup ? null : (
+      {group.defaultGroup ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          tabIndex={-1}
+          aria-hidden
+          className="invisible"
+        >
+          <Trash2 />
+        </Button>
+      ) : (
         <ConfirmDialog
           trigger={
             <Button
@@ -116,6 +118,42 @@ function GroupActions({ group }: { group: AlertGroup }) {
           onConfirm={() => remove.mutateAsync(group.id)}
         />
       )}
+    </div>
+  )
+}
+
+function GroupCard({ group }: { group: AlertGroup }) {
+  const navigate = useNavigate()
+
+  return (
+    <div
+      className="flex cursor-pointer flex-col gap-3 rounded-lg border border-border bg-card p-4"
+      onClick={() =>
+        navigate({
+          to: "/alerts/groups/$groupId",
+          params: { groupId: String(group.id) },
+        })
+      }
+    >
+      <div className="flex items-start justify-between gap-3">
+        <span className="min-w-0 truncate font-medium text-foreground">
+          {group.name}
+        </span>
+        <GroupStatus group={group} />
+      </div>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">Servers</dt>
+        <dd>
+          <ServerCount group={group} />
+        </dd>
+        <dt className="text-muted-foreground">Notifies</dt>
+        <dd className="min-w-0">
+          <GroupDestination group={group} />
+        </dd>
+        <dt className="text-muted-foreground">Alerts</dt>
+        <dd>{group.ruleCount}</dd>
+      </dl>
+      <GroupActions group={group} />
     </div>
   )
 }
@@ -144,7 +182,7 @@ function GroupsTable({ groups }: { groups: AlertGroup[] }) {
       {
         id: "servers",
         header: "Servers",
-        cell: ({ row }) => <ServerChips group={row.original} />,
+        cell: ({ row }) => <ServerCount group={row.original} />,
       },
       {
         id: "notifies",
@@ -164,6 +202,7 @@ function GroupsTable({ groups }: { groups: AlertGroup[] }) {
       {
         id: "actions",
         header: () => <span className="sr-only">Actions</span>,
+        meta: { className: "w-36" },
         cell: ({ row }) => <GroupActions group={row.original} />,
       },
     ],
@@ -177,27 +216,36 @@ function GroupsTable({ groups }: { groups: AlertGroup[] }) {
   })
 
   return (
-    <DataTable
-      table={table}
-      renderRow={(row) => (
-        <TableRow
-          key={row.id}
-          className="cursor-pointer"
-          onClick={() =>
-            navigate({
-              to: "/alerts/groups/$groupId",
-              params: { groupId: String(row.original.id) },
-            })
-          }
-        >
-          {row.getVisibleCells().map((cell) => (
-            <TableCell key={cell.id}>
-              {flexRender(cell.column.columnDef.cell, cell.getContext())}
-            </TableCell>
-          ))}
-        </TableRow>
-      )}
-    />
+    <>
+      <div className="flex flex-col gap-3 md:hidden">
+        {groups.map((group) => (
+          <GroupCard key={group.id} group={group} />
+        ))}
+      </div>
+      <div className="hidden md:block">
+        <DataTable
+          table={table}
+          renderRow={(row) => (
+            <TableRow
+              key={row.id}
+              className="cursor-pointer"
+              onClick={() =>
+                navigate({
+                  to: "/alerts/groups/$groupId",
+                  params: { groupId: String(row.original.id) },
+                })
+              }
+            >
+              {row.getVisibleCells().map((cell) => (
+                <TableCell key={cell.id}>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </TableCell>
+              ))}
+            </TableRow>
+          )}
+        />
+      </div>
+    </>
   )
 }
 
@@ -205,8 +253,8 @@ function AlertGroupsView() {
   const groups = useAlertGroups()
   const servers = useUserServers()
 
-  const overview = useMemo(
-    () => computeAlertOverview(groups.data ?? [], servers.data ?? []),
+  const uncoveredServers = useMemo(
+    () => findUncoveredServers(groups.data ?? [], servers.data ?? []),
     [groups.data, servers.data]
   )
 
@@ -219,20 +267,14 @@ function AlertGroupsView() {
       fallbackTitle="Groups unavailable"
     >
       <div className="flex flex-col gap-6">
-        <AlertOverviewCards
-          overview={overview}
-          serverCount={servers.data?.length ?? 0}
-        />
+        <FiringAlerts />
 
-        {overview.uncoveredServers.length > 0 ? (
+        {uncoveredServers.length > 0 ? (
           <Callout type="warning" title="Some servers have no alerts">
-            {overview.uncoveredServers
-              .map((server) => server.serverName)
-              .join(", ")}{" "}
-            {overview.uncoveredServers.length === 1 ? "is" : "are"} not in any
-            enabled alert group. Add{" "}
-            {overview.uncoveredServers.length === 1 ? "it" : "them"} to a group,
-            or enable one, to be notified when something goes wrong.
+            {uncoveredServers.map((server) => server.serverName).join(", ")}{" "}
+            {uncoveredServers.length === 1 ? "is" : "are"} not in any enabled
+            alert group. Add {uncoveredServers.length === 1 ? "it" : "them"} to
+            a group, or enable one, to be notified when something goes wrong.
           </Callout>
         ) : null}
 

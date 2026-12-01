@@ -1,6 +1,7 @@
 import { MetricChartGrid } from "@/components/metrics/metric-chart-grid"
 import { chartsHaveData } from "@/lib/metrics/chart-config"
 import type { MetricChartConfig } from "@/lib/metrics/chart-config"
+import { metricSectionId } from "@/lib/metrics/sections/id"
 import type { LeafInput } from "@/lib/metrics/sections/builder"
 import type { MetricsTimeGrid } from "@/lib/metrics/timestamps"
 
@@ -22,9 +23,14 @@ function addChartSection(builder: SectionBuilder, input: ChartLeafInput) {
 
   builder.leaf({
     ...leaf,
-    render: () => <MetricChartGrid timeGrid={timeGrid} charts={charts} />,
+    render: () => (
+      <MetricChartGrid
+        sectionId={leaf.id ?? metricSectionId(leaf.title)}
+        timeGrid={timeGrid}
+        charts={charts}
+      />
+    ),
   })
 }
 
 export { addChartSection }
-export type { ChartLeafInput }

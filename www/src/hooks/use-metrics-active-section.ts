@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { setMetricSectionExpanded } from "@/lib/metrics/sections/expansion"
 import type { MetricsSectionLeaf } from "@/lib/metrics/sections/types"
 
 const SCROLL_PADDING = 128
@@ -105,6 +106,10 @@ function useMetricsActiveSection(
       if (!element) {
         return
       }
+
+      // A collapsed section keeps its header in the page; opening it here means
+      // the jump always lands on visible charts.
+      setMetricSectionExpanded(id, true)
 
       if (programmaticScrollTimerRef.current) {
         clearTimeout(programmaticScrollTimerRef.current)

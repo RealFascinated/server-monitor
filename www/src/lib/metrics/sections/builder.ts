@@ -17,6 +17,7 @@ type LeafInput = {
   navPercentTooltip?: string
   icon: LucideIcon
   description?: string
+  collapsedByDefault?: boolean
   render: () => ReactNode
 }
 
@@ -38,6 +39,7 @@ function createLeaf(input: LeafInput): MetricsSectionLeaf {
     navPercentTooltip: input.navPercentTooltip,
     icon: input.icon,
     description: input.description,
+    collapsedByDefault: input.collapsedByDefault,
     render: input.render,
   }
 }
@@ -134,4 +136,4 @@ function createMetricsSectionBuilder() {
 }
 
 export { createMetricsSectionBuilder }
-export type { LeafInput, GroupInput }
+export type { LeafInput }

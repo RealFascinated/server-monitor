@@ -122,12 +122,14 @@ function diskCharts(disk: DiskMetrics): MetricChartConfig[] {
     },
     {
       title: "I/O wait",
+      advanced: true,
       description: "Average I/O wait time in milliseconds.",
       series: [chartSeries("Wait", disk.ioWaitMs)],
       valueFormatter: formatMilliseconds,
     },
     {
       title: "Inodes",
+      advanced: true,
       description:
         "File metadata slots used vs total. Exhaustion blocks new files even with free space.",
       series: [
@@ -138,6 +140,7 @@ function diskCharts(disk: DiskMetrics): MetricChartConfig[] {
     },
     {
       title: "IOPS",
+      advanced: true,
       description: "Read and write operations per second.",
       series: [
         chartSeries("Read", disk.readIops),
@@ -147,6 +150,7 @@ function diskCharts(disk: DiskMetrics): MetricChartConfig[] {
     },
     {
       title: "Latency",
+      advanced: true,
       description: "Average read and write latency in milliseconds.",
       series: [
         chartSeries("Read", disk.readLatencyMs),
@@ -170,6 +174,7 @@ function networkCharts(network: NetworkMetrics): MetricChartConfig[] {
     },
     {
       title: "Packets",
+      advanced: true,
       description: "Packets received and transmitted per second.",
       series: [
         chartSeries("RX", network.rxPacketsPerSecond),
@@ -179,6 +184,7 @@ function networkCharts(network: NetworkMetrics): MetricChartConfig[] {
     },
     {
       title: "Errors",
+      advanced: true,
       description: "Network errors per second on receive and transmit.",
       series: [
         chartSeries("RX", network.rxErrorsPerSecond),
@@ -188,6 +194,7 @@ function networkCharts(network: NetworkMetrics): MetricChartConfig[] {
     },
     {
       title: "Drops",
+      advanced: true,
       description:
         "Packets dropped per second on receive and transmit. Drops usually mean a full queue, a saturated link, or a host that cannot keep up.",
       series: [
@@ -589,6 +596,7 @@ function hostCpuCharts(
     },
     {
       title: "Load average",
+      advanced: true,
       description:
         "Runnable and blocked tasks averaged over 1, 5, and 15 minutes. Compare to logical CPU count. Sustained load near or above core count indicates saturation.",
       series: [
@@ -601,6 +609,7 @@ function hostCpuCharts(
     },
     {
       title: "Per-core usage",
+      advanced: true,
       description: "Utilization per logical CPU core.",
       series: (cpuCores ?? []).map((core) =>
         chartSeries(core.cpu, core.cpuCorePct)
@@ -614,12 +623,14 @@ function hostCpuCharts(
     },
     {
       title: "CPU clock",
+      advanced: true,
       description: "Current CPU frequency.",
       series: [chartSeries("MHz", host.cpuClockMhz)],
       valueFormatter: formatMegahertz,
     },
     {
       title: "CPU power",
+      advanced: true,
       description: "Processor power draw in watts.",
       series: [chartSeries("Watts", host.cpuPowerWatts)],
       valueFormatter: formatWatts,
@@ -652,6 +663,7 @@ function hostMemoryCharts(
     },
     {
       title: "Page cache hit rate",
+      advanced: true,
       description:
         "Share of page cache lookups served without reading from disk. Low rates mean the working set no longer fits in memory.",
       series: [chartSeries("Hit rate", host.pageCacheHitPercent)],
@@ -660,6 +672,7 @@ function hostMemoryCharts(
     },
     {
       title: "Dirty & writeback",
+      advanced: true,
       description:
         "Pages waiting to be written to disk, and pages currently under writeback.",
       series: [
@@ -914,7 +927,6 @@ function tcpCharts(
   ]
 }
 
-export type { MetricChartConfig } from "@/lib/metrics/chart-config"
 export {
   containerCharts,
   diskCharts,

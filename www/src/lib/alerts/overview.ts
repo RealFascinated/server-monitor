@@ -1,36 +1,21 @@
 import type { AlertGroup } from "@/lib/api/user/alerts"
 import type { ServerResponse } from "@/lib/api/user/servers"
 
-export type AlertOverview = {
-  firing: number
-  ruleCount: number
-  groupCount: number
-  coveredServerCount: number
-  /** Servers in no enabled group, so no alert checks them. */
-  uncoveredServers: ServerResponse[]
-}
-
-export function computeAlertOverview(
+/**
+ * Servers that sit in no enabled alert group, so no alert checks them. A
+ * disabled group evaluates nothing, so it never counts as coverage.
+ */
+function findUncoveredServers(
   groups: AlertGroup[],
   servers: ServerResponse[]
-): AlertOverview {
-  // A disabled group evaluates nothing, so it neither covers servers nor counts its alerts.
-  const active = groups.filter((group) => group.enabled)
+): ServerResponse[] {
   const covered = new Set(
-    active.flatMap((group) => group.servers.map((server) => server.id))
-  )
-  // A group with no rules checks nothing, so it doesn't count as protection.
-  const protectedServers = new Set(
-    active
-      .filter((group) => group.ruleCount > 0)
+    groups
+      .filter((group) => group.enabled)
       .flatMap((group) => group.servers.map((server) => server.id))
   )
 
-  return {
-    firing: active.reduce((sum, group) => sum + group.firingCount, 0),
-    ruleCount: active.reduce((sum, group) => sum + group.ruleCount, 0),
-    groupCount: groups.length,
-    coveredServerCount: protectedServers.size,
-    uncoveredServers: servers.filter((server) => !covered.has(server.serverId)),
-  }
+  return servers.filter((server) => !covered.has(server.serverId))
 }
+
+export { findUncoveredServers }

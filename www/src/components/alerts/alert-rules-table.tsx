@@ -27,25 +27,19 @@ function ruleTitle(rule: AlertRule): string {
   return rule.name || rule.metricLabel
 }
 
-function RuleName({ rule, linked }: { rule: AlertRule; linked: boolean }) {
+function RuleName({ rule }: { rule: AlertRule }) {
   const filter = describeLabelFilter(rule.labelFilter)
 
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <div className="flex items-center gap-2">
-        {linked ? (
-          <Link
-            to="/alerts/groups/$groupId/rules/$ruleId"
-            params={{ groupId: String(rule.groupId), ruleId: String(rule.id) }}
-            className="truncate font-medium text-foreground hover:text-brand"
-          >
-            {ruleTitle(rule)}
-          </Link>
-        ) : (
-          <span className="truncate font-medium text-foreground">
-            {ruleTitle(rule)}
-          </span>
-        )}
+        <Link
+          to="/alerts/groups/$groupId/rules/$ruleId"
+          params={{ groupId: String(rule.groupId), ruleId: String(rule.id) }}
+          className="truncate font-medium text-foreground hover:text-brand"
+        >
+          {ruleTitle(rule)}
+        </Link>
         <AlertSeverityBadge severity={rule.severity} />
       </div>
       {filter ? (
@@ -162,19 +156,13 @@ function RuleActions({ rule }: { rule: AlertRule }) {
   )
 }
 
-type AlertRulesTableProps = {
-  rules: AlertRule[]
-  /** Hides the controls for places that only show what a group configures. */
-  readOnly?: boolean
-}
-
-function AlertRulesTable({ rules, readOnly = false }: AlertRulesTableProps) {
+function AlertRulesTable({ rules }: { rules: AlertRule[] }) {
   const columns = useMemo<ColumnDef<AlertRule>[]>(
     () => [
       {
         id: "alert",
         header: "Alert",
-        cell: ({ row }) => <RuleName rule={row.original} linked={!readOnly} />,
+        cell: ({ row }) => <RuleName rule={row.original} />,
       },
       {
         id: "condition",
@@ -186,19 +174,13 @@ function AlertRulesTable({ rules, readOnly = false }: AlertRulesTableProps) {
         header: "State",
         cell: ({ row }) => <RuleState rule={row.original} />,
       },
-      ...(readOnly
-        ? []
-        : [
-            {
-              id: "actions",
-              header: () => <span className="sr-only">Actions</span>,
-              cell: ({ row }: { row: { original: AlertRule } }) => (
-                <RuleActions rule={row.original} />
-              ),
-            },
-          ]),
+      {
+        id: "actions",
+        header: () => <span className="sr-only">Actions</span>,
+        cell: ({ row }) => <RuleActions rule={row.original} />,
+      },
     ],
-    [readOnly]
+    []
   )
 
   const table = useReactTable({
